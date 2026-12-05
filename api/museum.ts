@@ -37,6 +37,71 @@ export type Artwork = {
   imageUrl: string | null;
 };
 
+export type ArtworkDetail = {
+  uri: string | null;
+  aspectRatio: number;
+  title: string;
+  creator: string | null;
+  creationDate: string | null;
+  technique: string | null;
+  measurements: string | null;
+  department: string | null;
+  culture: string | null;
+  collection: string | null;
+  creditline: string | null;
+  description: string | null;
+};
+
+type ApiFullDetail = {
+  id: number;
+  title: string;
+  creators?: { description: string }[];
+  creation_date?: string | null;
+  technique?: string | null;
+  measurements?: string | null;
+  department?: string | null;
+  culture?: string[] | string | null;
+  collection?: string | null;
+  creditline?: string | null;
+  wall_description?: string | null;
+  didactic_text?: string | null;
+  images?: { web?: ApiImage; print?: ApiImage } | null;
+};
+
+function cleanFact(value?: string | string[] | null): string | null {
+  if (!value) return null;
+  const text = Array.isArray(value) ? value.filter(Boolean).join(", ") : value;
+  const trimmed = text.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export async function getArtworkDetail(id: number): Promise<ArtworkDetail> {
+  const response = await fetch(buildApiUrl(String(id)));
+  if (!response.ok) {
+    throw new Error("Server answered " + response.status);
+  }
+  const json: { data: ApiFullDetail } = await response.json();
+  const d = json.data;
+  const web = d.images?.web;
+  const height = web ? Number(web.height) : 0;
+  const aspectRatio = web && height > 0 ? Number(web.width) / height : 1;
+
+  return {
+    uri: web?.url ?? null,
+    aspectRatio,
+    title: d.title,
+    creator: cleanFact(d.creators?.[0]?.description),
+    creationDate: cleanFact(d.creation_date),
+    technique: cleanFact(d.technique),
+    measurements: cleanFact(d.measurements),
+    department: cleanFact(d.department),
+    culture: cleanFact(d.culture),
+    collection: cleanFact(d.collection),
+    creditline: cleanFact(d.creditline),
+    description: cleanFact(d.wall_description ?? d.didactic_text),
+  };
+}
+
 export async function searchArtworks(
   query: string,
   skip: number,

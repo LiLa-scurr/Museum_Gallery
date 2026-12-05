@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
     ActivityIndicator,
     FlatList,
+    type NativeScrollEvent,
+    type NativeSyntheticEvent,
     Pressable,
     SafeAreaView,
     StyleSheet,
@@ -10,6 +12,7 @@ import {
 } from "react-native";
 import type { Artwork } from "../api/museum";
 import { ArtworkSlide } from "../components/ArtworkSlide";
+import { FullscreenModal } from "../components/FullscreenModal";
 import { useArtworks } from "../hooks/useArtworks";
 import { useFavorites } from "../hooks/useFavorites";
 import { useSettings } from "../hooks/useSettings";
@@ -25,7 +28,23 @@ export default function HomeScreen() {
   const [fullscreenArtwork, setFullscreenArtwork] = useState<Artwork | null>(null);
   const [listHeight, setListHeight] = useState<number>(520);
 
+  const [scrollOffset, setScrollOffset] = useState<number>(0);
+  const [contentHeight, setContentHeight] = useState<number>(1);
+
   const theme = getTheme(highContrast);
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setScrollOffset(e.nativeEvent.contentOffset.y);
+    setContentHeight(Math.max(1, e.nativeEvent.contentSize.height));
+  };
+
+  const scrollableHeight = Math.max(1, contentHeight - listHeight);
+  const progress = Math.min(1, Math.max(0, scrollOffset / scrollableHeight));
+  const thumbHeight = Math.max(
+    36,
+    Math.min(listHeight, (listHeight / Math.max(1, contentHeight)) * listHeight)
+  );
+  const thumbTop = progress * Math.max(0, listHeight - thumbHeight);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -108,7 +127,10 @@ export default function HomeScreen() {
             snapToAlignment="start"
             decelerationRate="fast"
             disableIntervalMomentum
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator={true}
+            scrollEventThrottle={16}
+            onScroll={handleScroll}
+            onContentSizeChange={(_, h) => setContentHeight(Math.max(1, h))}
             contentContainerStyle={styles.listContent}
             renderItem={({ item }) => (
               <ArtworkSlide
@@ -146,6 +168,30 @@ export default function HomeScreen() {
               </Pressable>
             }
           />
+
+          {contentHeight > listHeight && (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.scrollbarTrack,
+                {
+                  height: listHeight,
+                  backgroundColor: theme.border,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.scrollbarThumb,
+                  {
+                    height: thumbHeight,
+                    transform: [{ translateY: thumbTop }],
+                    backgroundColor: theme.accent,
+                  },
+                ]}
+              />
+            </View>
+          )}
         </View>
       )}
 
@@ -173,6 +219,11 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
       </View>
+      <FullscreenModal
+        artwork={fullscreenArtwork}
+        theme={theme}
+        onClose={() => setFullscreenArtwork(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -203,9 +254,23 @@ const styles = StyleSheet.create({
   },
   listWrapper: {
     flex: 1,
+    position: "relative",
   },
   listContent: {
-    paddingHorizontal: 16,
+    paddingLeft: 16,
+    paddingRight: 20,
+  },
+  scrollbarTrack: {
+    position: "absolute",
+    right: 6,
+    top: 0,
+    width: 6,
+    borderRadius: 3,
+    opacity: 0.35,
+  },
+  scrollbarThumb: {
+    width: 6,
+    borderRadius: 3,
   },
   centered: {
     flex: 1,

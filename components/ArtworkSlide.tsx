@@ -48,7 +48,7 @@ export function ArtworkSlide({
           <Image
             source={{ uri: artwork.imageUrl }}
             style={styles.image}
-            resizeMode="contain"
+            resizeMode="cover"
             accessibilityLabel={`Artwork: ${artwork.title}`}
           />
         ) : (
