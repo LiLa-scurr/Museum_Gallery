@@ -21,36 +21,21 @@ export default function HomeScreen() {
   const { highContrast, dataSaver } = useSettings();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [fullscreenArtwork, setFullscreenArtwork] = useState<Artwork | null>(null);
+  const [listHeight, setListHeight] = useState<number>(520);
 
   const theme = getTheme(highContrast);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <View
-        style={[
-          styles.header,
-          {
-            borderBottomColor: theme.border,
-            borderBottomWidth: theme.borderWidth,
-          },
-        ]}
-      >
-        <Text
-          style={[
-            styles.headerTitle,
-            { color: theme.textPrimary, fontSize: theme.titleSize },
-          ]}
-        >
-          Museum Gallery
-        </Text>
-
+      <View style={styles.topBar}>
         <Pressable
           onPress={() => setMenuOpen(true)}
           accessibilityRole="button"
           accessibilityLabel="Open menu"
           style={[
-            styles.menuButton,
+            styles.fullWidthButton,
             {
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
@@ -60,8 +45,8 @@ export default function HomeScreen() {
         >
           <Text
             style={[
-              styles.menuButtonText,
-              { color: theme.textPrimary, fontSize: theme.bodySize },
+              styles.actionButtonText,
+              { color: theme.textPrimary, fontSize: theme.titleSize },
             ]}
           >
             MENU
@@ -109,46 +94,85 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       ) : (
-        <FlatList
-          data={artworks}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <ArtworkSlide
-              artwork={item}
-              isSaved={isFavorite(item.id)}
-              dataSaver={dataSaver}
-              theme={theme}
-              onToggleSave={toggleFavorite}
-              onOpenFullscreen={setFullscreenArtwork}
-            />
-          )}
-          ListFooterComponent={
-            <Pressable
-              onPress={reload}
-              accessibilityRole="button"
-              style={[
-                styles.reloadFooter,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                  borderWidth: theme.borderWidth,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  color: theme.textPrimary,
-                  fontWeight: "700",
-                  fontSize: theme.bodySize,
-                }}
+        <View
+          style={styles.listWrapper}
+          onLayout={(e) => {
+            const h = e.nativeEvent.layout.height;
+            if (h > 0) setListHeight(h);
+          }}
+        >
+          <FlatList
+            data={artworks}
+            keyExtractor={(item) => String(item.id)}
+            snapToInterval={listHeight}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => (
+              <ArtworkSlide
+                artwork={item}
+                isSaved={isFavorite(item.id)}
+                dataSaver={dataSaver}
+                theme={theme}
+                slideHeight={listHeight}
+                onToggleSave={toggleFavorite}
+                onOpenFullscreen={setFullscreenArtwork}
+              />
+            )}
+            ListFooterComponent={
+              <Pressable
+                onPress={reload}
+                accessibilityRole="button"
+                style={[
+                  styles.reloadFooter,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    borderWidth: theme.borderWidth,
+                  },
+                ]}
               >
-                Load New Random Set
-              </Text>
-            </Pressable>
-          }
-        />
+                <Text
+                  style={{
+                    color: theme.textPrimary,
+                    fontWeight: "700",
+                    fontSize: theme.bodySize,
+                  }}
+                >
+                  Load New Random Set
+                </Text>
+              </Pressable>
+            }
+          />
+        </View>
       )}
+
+      <View style={styles.bottomBar}>
+        <Pressable
+          onPress={() => setSearchOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Open search"
+          style={[
+            styles.fullWidthButton,
+            {
+              borderColor: theme.border,
+              borderWidth: theme.borderWidth,
+              backgroundColor: theme.surface,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.actionButtonText,
+              { color: theme.textPrimary, fontSize: theme.titleSize },
+            ]}
+          >
+            SEARCH
+          </Text>
+        </Pressable>
+      </View>
     </SafeAreaView>
   );
 }
@@ -157,30 +181,31 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  topBar: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
-  headerTitle: {
-    fontWeight: "800",
+  bottomBar: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 12,
   },
-  menuButton: {
-    minHeight: 44,
-    minWidth: 72,
-    borderRadius: 8,
+  fullWidthButton: {
+    minHeight: 54,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
-  menuButtonText: {
+  actionButtonText: {
     fontWeight: "700",
   },
+  listWrapper: {
+    flex: 1,
+  },
   listContent: {
-    padding: 16,
-    paddingBottom: 32,
+    paddingHorizontal: 16,
   },
   centered: {
     flex: 1,
@@ -204,6 +229,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 4,
+    marginVertical: 12,
   },
 });

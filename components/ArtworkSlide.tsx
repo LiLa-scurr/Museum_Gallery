@@ -7,6 +7,7 @@ interface ArtworkSlideProps {
   isSaved: boolean;
   dataSaver: boolean;
   theme: AppTheme;
+  slideHeight: number;
   onToggleSave: (artwork: Artwork) => void;
   onOpenFullscreen: (artwork: Artwork) => void;
 }
@@ -16,26 +17,27 @@ export function ArtworkSlide({
   isSaved,
   dataSaver,
   theme,
+  slideHeight,
   onToggleSave,
   onOpenFullscreen,
 }: ArtworkSlideProps) {
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-          borderWidth: theme.borderWidth,
-        },
-      ]}
-    >
-      <View style={[styles.imageBox, { borderColor: theme.border }]}>
+    <View style={[styles.slide, { height: slideHeight }]}>
+      <View
+        style={[
+          styles.imageBox,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderWidth: theme.borderWidth,
+          },
+        ]}
+      >
         {dataSaver ? (
-          <View style={styles.dataSaverBox}>
+          <View style={styles.centerBox}>
             <Text
               style={[
-                styles.dataSaverText,
+                styles.placeholderText,
                 { color: theme.textSecondary, fontSize: theme.bodySize },
               ]}
             >
@@ -50,42 +52,70 @@ export function ArtworkSlide({
             accessibilityLabel={`Artwork: ${artwork.title}`}
           />
         ) : (
-          <View style={styles.dataSaverBox}>
-            <Text style={{ color: theme.textSecondary, fontSize: theme.bodySize }}>
-              No image available
+          <View style={styles.centerBox}>
+            <Text
+              style={[
+                styles.placeholderText,
+                { color: theme.textPrimary, fontSize: theme.titleSize },
+              ]}
+            >
+              ART
             </Text>
           </View>
         )}
+
+        <Pressable
+          onPress={() => onOpenFullscreen(artwork)}
+          accessibilityRole="button"
+          accessibilityLabel="Open artwork in fullscreen"
+          style={[
+            styles.fullscreenButton,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderWidth: theme.borderWidth,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.fullscreenText,
+              { color: theme.textPrimary, fontSize: theme.bodySize },
+            ]}
+          >
+            Fullscreen
+          </Text>
+        </Pressable>
       </View>
 
-      <View style={styles.meta}>
-        <Text
-          style={[
-            styles.title,
-            { color: theme.textPrimary, fontSize: theme.titleSize },
-          ]}
-          numberOfLines={2}
-        >
-          {artwork.title}
-        </Text>
-        <Text
-          style={[
-            styles.creator,
-            { color: theme.textSecondary, fontSize: theme.bodySize },
-          ]}
-          numberOfLines={1}
-        >
-          {artwork.creator ?? "Unknown artist"}
-        </Text>
-      </View>
+      <View style={styles.bottomRow}>
+        <View style={styles.meta}>
+          <Text
+            style={[
+              styles.title,
+              { color: theme.textPrimary, fontSize: theme.titleSize },
+            ]}
+            numberOfLines={2}
+          >
+            {artwork.title}
+          </Text>
+          <Text
+            style={[
+              styles.creator,
+              { color: theme.textPrimary, fontSize: theme.bodySize },
+            ]}
+            numberOfLines={1}
+          >
+            {artwork.creator ?? "Artist"}
+          </Text>
+        </View>
 
-      <View style={styles.actions}>
         <Pressable
           onPress={() => onToggleSave(artwork)}
           accessibilityRole="button"
           accessibilityLabel={isSaved ? "Remove from favorites" : "Save to favorites"}
           style={[
-            styles.button,
+            styles.saveButton,
             {
               backgroundColor: isSaved ? theme.statusOn : theme.surface,
               borderColor: theme.border,
@@ -95,7 +125,7 @@ export function ArtworkSlide({
         >
           <Text
             style={[
-              styles.buttonText,
+              styles.saveText,
               {
                 color: isSaved ? "#FFFFFF" : theme.textPrimary,
                 fontSize: theme.bodySize,
@@ -105,85 +135,77 @@ export function ArtworkSlide({
             {isSaved ? "SAVED" : "SAVE"}
           </Text>
         </Pressable>
-
-        <Pressable
-          onPress={() => onOpenFullscreen(artwork)}
-          accessibilityRole="button"
-          accessibilityLabel="Open artwork in fullscreen"
-          style={[
-            styles.button,
-            {
-              backgroundColor: theme.accent,
-              borderColor: theme.border,
-              borderWidth: theme.borderWidth,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.buttonText,
-              { color: theme.accentText, fontSize: theme.bodySize },
-            ]}
-          >
-            Fullscreen
-          </Text>
-        </Pressable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 16,
+  slide: {
+    justifyContent: "space-between",
+    paddingBottom: 12,
   },
   imageBox: {
+    flex: 1,
     width: "100%",
-    height: 280,
-    borderRadius: 8,
+    borderRadius: 12,
     overflow: "hidden",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 12,
+    position: "relative",
+    marginBottom: 14,
   },
   image: {
     width: "100%",
     height: "100%",
   },
-  dataSaverBox: {
+  centerBox: {
     padding: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  dataSaverText: {
+  placeholderText: {
+    fontWeight: "700",
     textAlign: "center",
+  },
+  fullscreenButton: {
+    position: "absolute",
+    right: 12,
+    bottom: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  fullscreenText: {
     fontWeight: "600",
   },
+  bottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
   meta: {
-    marginBottom: 12,
+    flex: 1,
     gap: 4,
   },
   title: {
     fontWeight: "700",
   },
   creator: {
-    fontWeight: "400",
+    fontWeight: "500",
   },
-  actions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  button: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 8,
+  saveButton: {
+    minHeight: 52,
+    minWidth: 108,
+    paddingHorizontal: 18,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 12,
   },
-  buttonText: {
+  saveText: {
     fontWeight: "700",
   },
 });
