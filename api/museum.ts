@@ -1,5 +1,15 @@
 // api/museum.ts – Cleveland Open Access API
-const BASE = "https://openaccess-api.clevelandart.org/api/artworks/";
+import { Platform } from "react-native";
+
+const RAW_BASE = "https://openaccess-api.clevelandart.org/api/artworks/";
+
+function buildApiUrl(pathAndQuery: string): string {
+  const fullUrl = RAW_BASE + pathAndQuery;
+  if (Platform.OS === "web") {
+  return "https://api.allorigins.win/raw?url=" + encodeURIComponent(fullUrl);
+    }
+  return fullUrl;
+}
 
 type ApiArtwork = {
   id: number;
@@ -32,8 +42,7 @@ export async function searchArtworks(
   skip: number,
   limit: number
 ): Promise<{ total: number; items: Artwork[] }> {
-  const url =
-    BASE +
+  const pathAndQuery =
     "?q=" +
     encodeURIComponent(query) +
     "&has_image=1&cc0=1" +
@@ -43,7 +52,7 @@ export async function searchArtworks(
     limit +
     "&fields=id,title,creators,images";
 
-  const response = await fetch(url);
+  const response = await fetch(buildApiUrl(pathAndQuery));
   if (!response.ok) {
     throw new Error("Server answered " + response.status);
   }
@@ -64,9 +73,9 @@ export async function searchArtworks(
 export async function getRandomArtworks(
   limit = 10
 ): Promise<{ total: number; items: Artwork[] }> {
-  const probeUrl =
-    BASE + "?has_image=1&cc0=1&skip=0&limit=1&fields=id";
-  const probeRes = await fetch(probeUrl);
+  const probeRes = await fetch(
+    buildApiUrl("?has_image=1&cc0=1&skip=0&limit=1&fields=id")
+  );
   if (!probeRes.ok) {
     throw new Error("Server answered " + probeRes.status);
   }
@@ -79,7 +88,7 @@ export async function getRandomArtworks(
 }
 
 export async function getArtworkImage(id: number) {
-  const response = await fetch(BASE + id);
+  const response = await fetch(buildApiUrl(String(id)));
   if (!response.ok) {
     throw new Error("Server answered " + response.status);
   }
@@ -87,8 +96,11 @@ export async function getArtworkImage(id: number) {
   const web = json.data.images?.web;
   if (!web) return null;
 
+  const height = Number(web.height);
+  const aspectRatio = height > 0 ? Number(web.width) / height : 1;
+
   return {
     uri: web.url,
-    aspectRatio: Number(web.width) / Number(web.height),
+    aspectRatio,
   };
 }
