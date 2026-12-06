@@ -113,7 +113,9 @@ export function ArtworkSlide({
         <Pressable
           onPress={() => onToggleSave(artwork)}
           accessibilityRole="button"
-          accessibilityLabel={isSaved ? "Remove from favorites" : "Save to favorites"}
+          accessibilityLabel={
+            isSaved ? "Remove from favorites" : "Save to favorites"
+          }
           style={[
             styles.saveButton,
             {
@@ -127,7 +129,7 @@ export function ArtworkSlide({
             style={[
               styles.saveText,
               {
-                color: isSaved ? "#FFFFFF" : theme.textPrimary,
+                color: isSaved ? theme.statusOnText : theme.textPrimary,
                 fontSize: theme.bodySize,
               },
             ]}

@@ -433,7 +433,9 @@ export function SearchOverlay({
                         style={[
                           styles.saveButtonText,
                           {
-                            color: saved ? "#FFFFFF" : theme.textPrimary,
+                            color: saved
+                              ? theme.statusOnText
+                              : theme.textPrimary,
                             fontSize: theme.bodySize,
                           },
                         ]}

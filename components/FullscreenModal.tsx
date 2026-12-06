@@ -83,16 +83,6 @@ export function FullscreenModal({
 
   if (!artwork) return null;
 
-  const isHighContrastDark =
-    theme.textPrimary.toLowerCase() === "#ffffff" ||
-    theme.textPrimary.toLowerCase() === "#fff";
-
-  const modalBg = isHighContrastDark ? "#1C1C1C" : "#E3E3E3";
-  const cardBg = isHighContrastDark ? "#2A2A2A" : "#D4D4D4";
-  const modalBorder = isHighContrastDark ? "#FFFFFF" : "#222222";
-  const primaryText = isHighContrastDark ? "#FFFFFF" : "#111111";
-  const secondaryText = isHighContrastDark ? "#D4D4D4" : "#3A3A3A";
-
   const imageUri = detail?.uri ?? artwork.imageUrl;
   const ratio =
     detail?.aspectRatio && detail.aspectRatio > 0 ? detail.aspectRatio : 4 / 3;
@@ -144,7 +134,7 @@ export function FullscreenModal({
   const thumbTop = progress * Math.max(0, scrollHeight - thumbHeight);
 
   return (
-    <View style={[styles.outerFill, { backgroundColor: modalBg }]}>
+    <View style={[styles.outerFill, { backgroundColor: theme.background }]}>
       <View
         style={styles.scrollArea}
         onLayout={(e) => {
@@ -180,13 +170,13 @@ export function FullscreenModal({
                   {
                     width: frameWidth,
                     height: frameHeight,
-                    backgroundColor: cardBg,
-                    borderColor: modalBorder,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
                     borderWidth: theme.borderWidth,
                   },
                 ]}
               >
-                <ActivityIndicator size="large" color={primaryText} />
+                <ActivityIndicator size="large" color={theme.textPrimary} />
               </View>
             ) : imageUri ? (
               <ScrollView
@@ -226,8 +216,8 @@ export function FullscreenModal({
                     {
                       width: frameWidth,
                       height: frameHeight,
-                      backgroundColor: cardBg,
-                      borderColor: modalBorder,
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
                       borderWidth: theme.borderWidth,
                     },
                   ]}
@@ -250,8 +240,8 @@ export function FullscreenModal({
                   {
                     width: frameWidth,
                     height: frameHeight,
-                    backgroundColor: cardBg,
-                    borderColor: modalBorder,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
                     borderWidth: theme.borderWidth,
                   },
                 ]}
@@ -259,7 +249,10 @@ export function FullscreenModal({
                 <Text
                   style={[
                     styles.artPlaceholder,
-                    { color: primaryText, fontSize: theme.titleSize * 1.4 },
+                    {
+                      color: theme.textPrimary,
+                      fontSize: theme.titleSize * 1.4,
+                    },
                   ]}
                 >
                   ART
@@ -276,8 +269,8 @@ export function FullscreenModal({
             style={[
               styles.exitButton,
               {
-                backgroundColor: cardBg,
-                borderColor: modalBorder,
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
                 borderWidth: theme.borderWidth,
                 opacity: isZooming ? 0.25 : 1,
               },
@@ -286,7 +279,7 @@ export function FullscreenModal({
             <Text
               style={[
                 styles.exitText,
-                { color: primaryText, fontSize: theme.titleSize },
+                { color: theme.textPrimary, fontSize: theme.titleSize },
               ]}
             >
               Exit Fullscreen
@@ -297,7 +290,7 @@ export function FullscreenModal({
             <Text
               style={[
                 styles.title,
-                { color: primaryText, fontSize: theme.titleSize * 1.15 },
+                { color: theme.textPrimary, fontSize: theme.titleSize * 1.15 },
               ]}
             >
               {detail?.title ?? artwork.title}
@@ -307,7 +300,7 @@ export function FullscreenModal({
               <Text
                 style={[
                   styles.artist,
-                  { color: secondaryText, fontSize: theme.titleSize },
+                  { color: theme.textSecondary, fontSize: theme.titleSize },
                 ]}
               >
                 {detail?.creator ?? artwork.creator}
@@ -318,7 +311,7 @@ export function FullscreenModal({
           {loadingDetail &&
           visibleFacts.length === 0 &&
           !detail?.description ? (
-            <ActivityIndicator size="small" color={secondaryText} />
+            <ActivityIndicator size="small" color={theme.textSecondary} />
           ) : null}
 
           {visibleFacts.length > 0 ? (
@@ -326,8 +319,8 @@ export function FullscreenModal({
               style={[
                 styles.factsCard,
                 {
-                  backgroundColor: cardBg,
-                  borderColor: modalBorder,
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
                   borderWidth: theme.borderWidth,
                 },
               ]}
@@ -337,7 +330,7 @@ export function FullscreenModal({
                   <Text
                     style={[
                       styles.factLabel,
-                      { color: secondaryText, fontSize: theme.bodySize },
+                      { color: theme.textSecondary, fontSize: theme.bodySize },
                     ]}
                   >
                     {fact.label}
@@ -345,7 +338,7 @@ export function FullscreenModal({
                   <Text
                     style={[
                       styles.factValue,
-                      { color: primaryText, fontSize: theme.bodySize },
+                      { color: theme.textPrimary, fontSize: theme.bodySize },
                     ]}
                   >
                     {fact.value}
@@ -360,8 +353,8 @@ export function FullscreenModal({
               style={[
                 styles.descriptionCard,
                 {
-                  backgroundColor: cardBg,
-                  borderColor: modalBorder,
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
                   borderWidth: theme.borderWidth,
                 },
               ]}
@@ -369,7 +362,7 @@ export function FullscreenModal({
               <Text
                 style={[
                   styles.descriptionText,
-                  { color: primaryText, fontSize: theme.bodySize },
+                  { color: theme.textPrimary, fontSize: theme.bodySize },
                 ]}
               >
                 {detail.description}
@@ -387,7 +380,7 @@ export function FullscreenModal({
               styles.scrollbarTrack,
               {
                 height: scrollHeight,
-                backgroundColor: modalBorder,
+                backgroundColor: theme.border,
               },
             ]}
           >

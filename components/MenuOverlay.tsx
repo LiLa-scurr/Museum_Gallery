@@ -89,7 +89,7 @@ export function MenuOverlay({
                   <Text
                     style={[
                       styles.buttonText,
-                      { color: theme.textPrimary, fontSize: theme.bodySize },
+                      { color: theme.textPrimary, fontSize: theme.titleSize },
                     ]}
                   >
                     Close
@@ -154,7 +154,9 @@ export function MenuOverlay({
                       style={[
                         styles.statusBadgeText,
                         {
-                          color: highContrast ? "#FFFFFF" : theme.textPrimary,
+                          color: highContrast
+                            ? theme.statusOnText
+                            : theme.textPrimary,
                           fontSize: theme.bodySize,
                         },
                       ]}
@@ -202,7 +204,9 @@ export function MenuOverlay({
                       style={[
                         styles.statusBadgeText,
                         {
-                          color: dataSaver ? "#FFFFFF" : theme.textPrimary,
+                          color: dataSaver
+                            ? theme.statusOnText
+                            : theme.textPrimary,
                           fontSize: theme.bodySize,
                         },
                       ]}
@@ -370,7 +374,7 @@ export function MenuOverlay({
                     style={[
                       styles.removeButtonText,
                       {
-                        color: "#FFFFFF",
+                        color: theme.statusOnText,
                         fontSize: theme.bodySize,
                       },
                     ]}
@@ -415,9 +419,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   closeButton: {
-    minHeight: 46,
-    paddingHorizontal: 16,
-    borderRadius: 10,
+    minHeight: 54,
+    minWidth: 112,
+    paddingHorizontal: 22,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
