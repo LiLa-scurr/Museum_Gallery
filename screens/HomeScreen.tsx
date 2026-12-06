@@ -13,6 +13,7 @@ import {
 import type { Artwork } from "../api/museum";
 import { ArtworkSlide } from "../components/ArtworkSlide";
 import { FullscreenModal } from "../components/FullscreenModal";
+import { SearchOverlay } from "../components/SearchOverlay";
 import { useArtworks } from "../hooks/useArtworks";
 import { useFavorites } from "../hooks/useFavorites";
 import { useSettings } from "../hooks/useSettings";
@@ -223,6 +224,11 @@ export default function HomeScreen() {
         artwork={fullscreenArtwork}
         theme={theme}
         onClose={() => setFullscreenArtwork(null)}
+      />
+      <SearchOverlay
+        visible={searchOpen}
+        theme={theme}
+        onClose={() => setSearchOpen(false)}
       />
     </SafeAreaView>
   );

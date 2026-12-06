@@ -12,10 +12,11 @@ export function useArtworks(initialLimit = 10) {
       setError(null);
       try {
         const result = await getRandomArtworks(limit);
-        setArtworks(result.items);
+        setArtworks(result.items ?? []);
       } catch (err: unknown) {
         const message =
           err instanceof Error ? err.message : "Could not load artworks";
+        setArtworks([]);
         setError(message);
       } finally {
         setLoading(false);

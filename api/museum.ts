@@ -107,9 +107,14 @@ export async function searchArtworks(
   skip: number,
   limit: number
 ): Promise<{ total: number; items: Artwork[] }> {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return { total: 0, items: [] };
+  }
+
   const pathAndQuery =
     "?q=" +
-    encodeURIComponent(query) +
+    encodeURIComponent(trimmed) +
     "&has_image=1&cc0=1" +
     "&skip=" +
     skip +
@@ -122,17 +127,21 @@ export async function searchArtworks(
     throw new Error("Server answered " + response.status);
   }
 
-  const json: { info: { total: number }; data: ApiArtwork[] } =
+  const json: { info?: { total?: number }; data?: ApiArtwork[] } =
     await response.json();
 
-  const items: Artwork[] = json.data.map((a) => ({
+  const rawItems = json.data ?? [];
+  const items: Artwork[] = rawItems.map((a) => ({
     id: a.id,
     title: a.title,
-    creator: a.creators[0]?.description ?? null,
+    creator: a.creators?.[0]?.description ?? null,
     imageUrl: a.images?.web?.url ?? null,
   }));
 
-  return { total: json.info.total, items };
+  return {
+    total: json.info?.total ?? items.length,
+    items,
+  };
 }
 
 export async function getRandomArtworks(
@@ -149,7 +158,34 @@ export async function getRandomArtworks(
   const maxSkip = Math.max(0, total - limit);
   const randomSkip = Math.floor(Math.random() * (maxSkip + 1));
 
-  return searchArtworks("", randomSkip, limit);
+  const pathAndQuery =
+    "?has_image=1&cc0=1" +
+    "&skip=" +
+    randomSkip +
+    "&limit=" +
+    limit +
+    "&fields=id,title,creators,images";
+
+  const response = await fetch(buildApiUrl(pathAndQuery));
+  if (!response.ok) {
+    throw new Error("Server answered " + response.status);
+  }
+
+  const json: { info?: { total?: number }; data?: ApiArtwork[] } =
+    await response.json();
+
+  const rawItems = json.data ?? [];
+  const items: Artwork[] = rawItems.map((a) => ({
+    id: a.id,
+    title: a.title,
+    creator: a.creators?.[0]?.description ?? null,
+    imageUrl: a.images?.web?.url ?? null,
+  }));
+
+  return {
+    total: json.info?.total ?? items.length,
+    items,
+  };
 }
 
 export async function getArtworkImage(id: number) {
