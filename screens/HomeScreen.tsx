@@ -13,6 +13,7 @@ import {
 import type { Artwork } from "../api/museum";
 import { ArtworkSlide } from "../components/ArtworkSlide";
 import { FullscreenModal } from "../components/FullscreenModal";
+import { MenuOverlay } from "../components/MenuOverlay";
 import { SearchOverlay } from "../components/SearchOverlay";
 import { useArtworks } from "../hooks/useArtworks";
 import { useFavorites } from "../hooks/useFavorites";
@@ -21,8 +22,13 @@ import { getTheme } from "../theme/colors";
 
 export default function HomeScreen() {
   const { artworks, loading, error, reload } = useArtworks(10);
-  const { isFavorite, toggleFavorite } = useFavorites();
-  const { highContrast, dataSaver } = useSettings();
+  const { favorites, isFavorite, toggleFavorite } = useFavorites();
+  const {
+    highContrast,
+    dataSaver,
+    setHighContrast,
+    setDataSaver,
+  } = useSettings();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -222,6 +228,18 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
       </View>
+
+      <MenuOverlay
+        visible={menuOpen}
+        theme={theme}
+        highContrast={highContrast}
+        dataSaver={dataSaver}
+        favorites={favorites}
+        onToggleHighContrast={() => setHighContrast(!highContrast)}
+        onToggleDataSaver={() => setDataSaver(!dataSaver)}
+        onRemoveFavorite={toggleFavorite}
+        onClose={() => setMenuOpen(false)}
+      />
 
       <SearchOverlay
         visible={searchOpen}
