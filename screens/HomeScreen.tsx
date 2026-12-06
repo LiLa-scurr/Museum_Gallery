@@ -230,6 +230,16 @@ export default function HomeScreen() {
         theme={theme}
         onClose={() => setSearchOpen(false)}
       />
+      <SearchOverlay
+        visible={searchOpen}
+        theme={theme}
+        dataSaver={dataSaver}
+        onClose={() => setSearchOpen(false)}
+        onSelectArtwork={(art) => {
+          setSearchOpen(false);
+          setFullscreenArtwork(art);
+        }}
+      />
     </SafeAreaView>
   );
 }

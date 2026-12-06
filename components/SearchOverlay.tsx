@@ -1,70 +1,170 @@
 import { useState } from "react";
 import {
     ActivityIndicator,
+    FlatList,
+    Image,
     Modal,
     Pressable,
     SafeAreaView,
     StyleSheet,
     Text,
     TextInput,
+    useWindowDimensions,
     View,
 } from "react-native";
 import { type Artwork, searchArtworks } from "../api/museum";
 import type { AppTheme } from "../theme/colors";
 
+const PAGE_SIZE = 10;
+
 interface SearchOverlayProps {
   visible: boolean;
   theme: AppTheme;
+  dataSaver?: boolean;
   onClose: () => void;
-  onResultsLoaded?: (results: Artwork[], query: string) => void;
+  onSelectArtwork?: (artwork: Artwork) => void;
 }
 
 export function SearchOverlay({
   visible,
   theme,
+  dataSaver = false,
   onClose,
-  onResultsLoaded,
+  onSelectArtwork,
 }: SearchOverlayProps) {
-  const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const { width, height } = useWindowDimensions();
 
-  const handleSearch = async () => {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Artwork[]>([]);
+  const [total, setTotal] = useState<number>(0);
+  const [activeQuery, setActiveQuery] = useState<string>("");
+
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cardImageHeight = Math.max(130, Math.min(210, Math.floor(height * 0.2)));
+  const cardImageWidth = Math.max(160, width - 32);
+
+  const runSearch = async () => {
     const trimmed = query.trim();
     if (!trimmed) {
       setError("Please enter a search word.");
-      setStatusMessage(null);
       return;
     }
 
     setError(null);
-    setStatusMessage(null);
+    setHasSearched(true);
     setLoading(true);
+    setActiveQuery(trimmed);
 
     try {
-      const result = await searchArtworks(trimmed, 0, 10);
-      setStatusMessage(
-        `${result.items.length} result${result.items.length === 1 ? "" : "s"} found (total: ${result.total}) for "${trimmed}".`
-      );
-      onResultsLoaded?.(result.items, trimmed);
+      const response = await searchArtworks(trimmed, 0, PAGE_SIZE);
+      setResults(response.items);
+      setTotal(response.total);
     } catch (err) {
+      setResults([]);
+      setTotal(0);
       setError(err instanceof Error ? err.message : "Search failed.");
     } finally {
       setLoading(false);
     }
   };
 
+  const handleLoadMore = async () => {
+    if (loading || loadingMore || !activeQuery) return;
+    if (results.length >= total) return;
+
+    setLoadingMore(true);
+    setError(null);
+
+    try {
+      const response = await searchArtworks(
+        activeQuery,
+        results.length,
+        PAGE_SIZE
+      );
+      setResults((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const nextItems = response.items.filter((item) => !seen.has(item.id));
+        return [...prev, ...nextItems];
+      });
+      setTotal(response.total);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load more results."
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const canLoadMore = results.length > 0 && results.length < total;
+
+  const renderEmptyComponent = () => {
+    if (!hasSearched || error) return undefined;
+    return (
+      <View style={styles.centered}>
+        <Text
+          style={{
+            color: theme.textSecondary,
+            fontSize: theme.bodySize,
+            textAlign: "center",
+          }}
+        >
+          No artworks found for "{activeQuery}".
+        </Text>
+      </View>
+    );
+  };
+
+  const renderFooterComponent = () => {
+    if (!canLoadMore) return undefined;
+    return (
+      <Pressable
+        onPress={handleLoadMore}
+        disabled={loadingMore}
+        accessibilityRole="button"
+        accessibilityLabel="Load more search results"
+        style={[
+          styles.loadMoreButton,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderWidth: theme.borderWidth,
+            opacity: loadingMore ? 0.65 : 1,
+          },
+        ]}
+      >
+        {loadingMore ? (
+          <ActivityIndicator size="small" color={theme.textPrimary} />
+        ) : (
+          <Text
+            style={[
+              styles.buttonText,
+              { color: theme.textPrimary, fontSize: theme.titleSize },
+            ]}
+          >
+            Load More
+          </Text>
+        )}
+      </Pressable>
+    );
+  };
+
   return (
     <Modal
       visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={styles.content}>
-          <View style={styles.headerRow}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+      >
+        <View style={styles.header}>
+          <View style={styles.topRow}>
             <Text
               style={[
                 styles.heading,
@@ -104,7 +204,7 @@ export function SearchOverlay({
               setQuery(text);
               if (error) setError(null);
             }}
-            onSubmitEditing={handleSearch}
+            onSubmitEditing={runSearch}
             placeholder="Type a word (e.g. landscape, mask)..."
             placeholderTextColor={theme.textSecondary}
             returnKeyType="search"
@@ -124,7 +224,7 @@ export function SearchOverlay({
           />
 
           <Pressable
-            onPress={handleSearch}
+            onPress={runSearch}
             disabled={loading}
             accessibilityRole="button"
             accessibilityLabel="Run search"
@@ -148,39 +248,126 @@ export function SearchOverlay({
             </Text>
           </Pressable>
 
-          {loading ? (
-            <View style={styles.feedbackRow}>
-              <ActivityIndicator size="small" color={theme.textPrimary} />
-              <Text
-                style={{ color: theme.textSecondary, fontSize: theme.bodySize }}
-              >
-                Searching...
-              </Text>
-            </View>
+          {hasSearched && !loading && !error ? (
+            <Text
+              style={[
+                styles.summaryText,
+                { color: theme.textSecondary, fontSize: theme.bodySize },
+              ]}
+            >
+              Showing {results.length} of {total} for "{activeQuery}"
+            </Text>
           ) : null}
 
           {error ? (
             <Text
               style={[
-                styles.feedbackText,
+                styles.errorText,
                 { color: theme.statusOff, fontSize: theme.bodySize },
               ]}
             >
               {error}
             </Text>
           ) : null}
-
-          {!loading && !error && statusMessage ? (
-            <Text
-              style={[
-                styles.feedbackText,
-                { color: theme.textPrimary, fontSize: theme.bodySize },
-              ]}
-            >
-              {statusMessage}
-            </Text>
-          ) : null}
         </View>
+
+        {loading ? (
+          <View style={styles.centered}>
+            <ActivityIndicator size="large" color={theme.textPrimary} />
+            <Text
+              style={{ color: theme.textSecondary, fontSize: theme.bodySize }}
+            >
+              Searching artworks...
+            </Text>
+          </View>
+        ) : (
+          <FlatList
+            data={results}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            ListEmptyComponent={renderEmptyComponent()}
+            ListFooterComponent={renderFooterComponent()}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => onSelectArtwork?.(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.title} in fullscreen`}
+                style={[
+                  styles.resultCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    borderWidth: theme.borderWidth,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.imageBox,
+                    {
+                      width: cardImageWidth,
+                      height: cardImageHeight,
+                      backgroundColor: theme.background,
+                    },
+                  ]}
+                >
+                  {dataSaver ? (
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
+                        fontSize: theme.bodySize,
+                        fontWeight: "700",
+                      }}
+                    >
+                      Image hidden (Data Saver)
+                    </Text>
+                  ) : item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={{
+                        width: cardImageWidth,
+                        height: cardImageHeight,
+                      }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
+                        fontSize: theme.bodySize,
+                        fontWeight: "700",
+                      }}
+                    >
+                      No Image
+                    </Text>
+                  )}
+                </View>
+
+                <View style={styles.cardMeta}>
+                  <Text
+                    style={[
+                      styles.resultTitle,
+                      { color: theme.textPrimary, fontSize: theme.titleSize },
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
+                  {item.creator ? (
+                    <Text
+                      style={[
+                        styles.resultCreator,
+                        { color: theme.textSecondary, fontSize: theme.bodySize },
+                      ]}
+                    >
+                      {item.creator}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            )}
+          />
+        )}
       </SafeAreaView>
     </Modal>
   );
@@ -190,12 +377,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  content: {
-    flex: 1,
-    padding: 16,
-    gap: 14,
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 10,
   },
-  headerRow: {
+  topRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -211,12 +399,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   input: {
-    minHeight: 52,
+    minHeight: 50,
     borderRadius: 12,
     paddingHorizontal: 14,
   },
   searchButton: {
-    minHeight: 54,
+    minHeight: 50,
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
@@ -225,13 +413,49 @@ const styles = StyleSheet.create({
   buttonText: {
     fontWeight: "700",
   },
-  feedbackRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 4,
+  summaryText: {
+    fontWeight: "600",
   },
-  feedbackText: {
-    marginTop: 4,
+  errorText: {
+    fontWeight: "600",
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 28,
+  },
+  resultCard: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  imageBox: {
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
+  },
+  cardMeta: {
+    padding: 12,
+    gap: 4,
+  },
+  resultTitle: {
+    fontWeight: "700",
+  },
+  resultCreator: {
+    fontWeight: "500",
+  },
+  loadMoreButton: {
+    marginTop: 14,
+    minHeight: 52,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 18,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    gap: 10,
   },
 });
