@@ -5,7 +5,6 @@ import {
     Image,
     Modal,
     Pressable,
-    SafeAreaView,
     StyleSheet,
     Text,
     TextInput,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { type Artwork, searchArtworks } from "../api/museum";
 import type { AppTheme } from "../theme/colors";
+import { FullscreenModal } from "./FullscreenModal";
 
 const PAGE_SIZE = 10;
 
@@ -21,16 +21,18 @@ interface SearchOverlayProps {
   visible: boolean;
   theme: AppTheme;
   dataSaver?: boolean;
+  isFavorite?: (id: number) => boolean;
+  onToggleFavorite?: (artwork: Artwork) => void;
   onClose: () => void;
-  onSelectArtwork?: (artwork: Artwork) => void;
 }
 
 export function SearchOverlay({
   visible,
   theme,
   dataSaver = false,
+  isFavorite,
+  onToggleFavorite,
   onClose,
-  onSelectArtwork,
 }: SearchOverlayProps) {
   const { width, height } = useWindowDimensions();
 
@@ -43,8 +45,9 @@ export function SearchOverlay({
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
 
-  const cardImageHeight = Math.max(130, Math.min(210, Math.floor(height * 0.2)));
+  const cardImageHeight = Math.max(135, Math.min(210, Math.floor(height * 0.2)));
   const cardImageWidth = Math.max(160, width - 32);
 
   const runSearch = async () => {
@@ -120,36 +123,41 @@ export function SearchOverlay({
   };
 
   const renderFooterComponent = () => {
-    if (!canLoadMore) return undefined;
+    if (!canLoadMore) {
+      return <View style={{ height: 28 }} />;
+    }
     return (
-      <Pressable
-        onPress={handleLoadMore}
-        disabled={loadingMore}
-        accessibilityRole="button"
-        accessibilityLabel="Load more search results"
-        style={[
-          styles.loadMoreButton,
-          {
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-            borderWidth: theme.borderWidth,
-            opacity: loadingMore ? 0.65 : 1,
-          },
-        ]}
-      >
-        {loadingMore ? (
-          <ActivityIndicator size="small" color={theme.textPrimary} />
-        ) : (
-          <Text
-            style={[
-              styles.buttonText,
-              { color: theme.textPrimary, fontSize: theme.titleSize },
-            ]}
-          >
-            Load More
-          </Text>
-        )}
-      </Pressable>
+      <View style={styles.footerBlock}>
+        <Pressable
+          onPress={handleLoadMore}
+          disabled={loadingMore}
+          accessibilityRole="button"
+          accessibilityLabel="Load more search results"
+          style={[
+            styles.loadMoreButton,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderWidth: theme.borderWidth,
+              opacity: loadingMore ? 0.65 : 1,
+            },
+          ]}
+        >
+          {loadingMore ? (
+            <ActivityIndicator size="small" color={theme.textPrimary} />
+          ) : (
+            <Text
+              style={[
+                styles.buttonText,
+                { color: theme.textPrimary, fontSize: theme.titleSize },
+              ]}
+            >
+              Load More
+            </Text>
+          )}
+        </Pressable>
+        <View style={{ height: 28 }} />
+      </View>
     );
   };
 
@@ -158,11 +166,15 @@ export function SearchOverlay({
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        if (selectedArtwork) {
+          setSelectedArtwork(null);
+        } else {
+          onClose();
+        }
+      }}
     >
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: theme.background }]}
-      >
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.header}>
           <View style={styles.topRow}>
             <Text
@@ -288,87 +300,160 @@ export function SearchOverlay({
             ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
             ListEmptyComponent={renderEmptyComponent()}
             ListFooterComponent={renderFooterComponent()}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => onSelectArtwork?.(item)}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${item.title} in fullscreen`}
-                style={[
-                  styles.resultCard,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                    borderWidth: theme.borderWidth,
-                  },
-                ]}
-              >
+            renderItem={({ item }) => {
+              const saved = isFavorite ? isFavorite(item.id) : false;
+
+              return (
                 <View
                   style={[
-                    styles.imageBox,
+                    styles.resultCard,
                     {
-                      width: cardImageWidth,
-                      height: cardImageHeight,
-                      backgroundColor: theme.background,
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                      borderWidth: theme.borderWidth,
                     },
                   ]}
                 >
-                  {dataSaver ? (
-                    <Text
-                      style={{
-                        color: theme.textSecondary,
-                        fontSize: theme.bodySize,
-                        fontWeight: "700",
-                      }}
-                    >
-                      Image hidden (Data Saver)
-                    </Text>
-                  ) : item.imageUrl ? (
-                    <Image
-                      source={{ uri: item.imageUrl }}
-                      style={{
+                  <View
+                    style={[
+                      styles.imageBox,
+                      {
                         width: cardImageWidth,
                         height: cardImageHeight,
-                      }}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <Text
-                      style={{
-                        color: theme.textSecondary,
-                        fontSize: theme.bodySize,
-                        fontWeight: "700",
-                      }}
-                    >
-                      No Image
-                    </Text>
-                  )}
-                </View>
-
-                <View style={styles.cardMeta}>
-                  <Text
-                    style={[
-                      styles.resultTitle,
-                      { color: theme.textPrimary, fontSize: theme.titleSize },
+                        backgroundColor: theme.background,
+                      },
                     ]}
                   >
-                    {item.title}
-                  </Text>
-                  {item.creator ? (
-                    <Text
+                    {dataSaver ? (
+                      <Text
+                        style={{
+                          color: theme.textSecondary,
+                          fontSize: theme.bodySize,
+                          fontWeight: "700",
+                        }}
+                      >
+                        Image hidden (Data Saver)
+                      </Text>
+                    ) : item.imageUrl ? (
+                      <Image
+                        source={{ uri: item.imageUrl }}
+                        style={{
+                          width: cardImageWidth,
+                          height: cardImageHeight,
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Text
+                        style={{
+                          color: theme.textSecondary,
+                          fontSize: theme.bodySize,
+                          fontWeight: "700",
+                        }}
+                      >
+                        No Image
+                      </Text>
+                    )}
+
+                    <Pressable
+                      onPress={() => setSelectedArtwork(item)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${item.title} in fullscreen`}
                       style={[
-                        styles.resultCreator,
-                        { color: theme.textSecondary, fontSize: theme.bodySize },
+                        styles.fullscreenBadge,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                          borderWidth: theme.borderWidth,
+                        },
                       ]}
                     >
-                      {item.creator}
-                    </Text>
-                  ) : null}
+                      <Text
+                        style={[
+                          styles.fullscreenBadgeText,
+                          {
+                            color: theme.textPrimary,
+                            fontSize: theme.bodySize,
+                          },
+                        ]}
+                      >
+                        Fullscreen
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <View style={styles.cardMetaText}>
+                      <Text
+                        style={[
+                          styles.resultTitle,
+                          {
+                            color: theme.textPrimary,
+                            fontSize: theme.titleSize,
+                          },
+                        ]}
+                      >
+                        {item.title}
+                      </Text>
+                      {item.creator ? (
+                        <Text
+                          style={[
+                            styles.resultCreator,
+                            {
+                              color: theme.textSecondary,
+                              fontSize: theme.bodySize,
+                            },
+                          ]}
+                        >
+                          {item.creator}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <Pressable
+                      onPress={() => onToggleFavorite?.(item)}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        saved
+                          ? `Remove ${item.title} from favorites`
+                          : `Save ${item.title} to favorites`
+                      }
+                      style={[
+                        styles.saveButton,
+                        {
+                          backgroundColor: saved
+                            ? theme.statusOn
+                            : theme.background,
+                          borderColor: theme.border,
+                          borderWidth: theme.borderWidth,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.saveButtonText,
+                          {
+                            color: saved ? "#FFFFFF" : theme.textPrimary,
+                            fontSize: theme.bodySize,
+                          },
+                        ]}
+                      >
+                        {saved ? "SAVED" : "SAVE"}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </Pressable>
-            )}
+              );
+            }}
           />
         )}
-      </SafeAreaView>
+
+        <FullscreenModal
+          artwork={selectedArtwork}
+          theme={theme}
+          onClose={() => setSelectedArtwork(null)}
+        />
+      </View>
     </Modal>
   );
 }
@@ -379,7 +464,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 44,
     paddingBottom: 10,
     gap: 10,
   },
@@ -422,19 +507,40 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingTop: 6,
-    paddingBottom: 28,
+    paddingBottom: 0,
   },
   resultCard: {
     borderRadius: 12,
     overflow: "hidden",
   },
   imageBox: {
+    position: "relative",
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
   },
-  cardMeta: {
+  fullscreenBadge: {
+    position: "absolute",
+    right: 10,
+    bottom: 10,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  fullscreenBadgeText: {
+    fontWeight: "700",
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     padding: 12,
+    gap: 12,
+  },
+  cardMetaText: {
+    flex: 1,
     gap: 4,
   },
   resultTitle: {
@@ -443,13 +549,27 @@ const styles = StyleSheet.create({
   resultCreator: {
     fontWeight: "500",
   },
-  loadMoreButton: {
+  footerBlock: {
     marginTop: 14,
+  },
+  loadMoreButton: {
     minHeight: 52,
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 18,
+  },
+  saveButton: {
+    minHeight: 44,
+    minWidth: 86,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    alignSelf: "flex-end",
+  },
+  saveButtonText: {
+    fontWeight: "700",
   },
   centered: {
     flex: 1,

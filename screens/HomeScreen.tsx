@@ -26,7 +26,9 @@ export default function HomeScreen() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [fullscreenArtwork, setFullscreenArtwork] = useState<Artwork | null>(null);
+  const [fullscreenArtwork, setFullscreenArtwork] = useState<Artwork | null>(
+    null
+  );
   const [listHeight, setListHeight] = useState<number>(520);
 
   const [scrollOffset, setScrollOffset] = useState<number>(0);
@@ -220,25 +222,20 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
       </View>
-      <FullscreenModal
-        artwork={fullscreenArtwork}
-        theme={theme}
-        onClose={() => setFullscreenArtwork(null)}
-      />
-      <SearchOverlay
-        visible={searchOpen}
-        theme={theme}
-        onClose={() => setSearchOpen(false)}
-      />
+
       <SearchOverlay
         visible={searchOpen}
         theme={theme}
         dataSaver={dataSaver}
+        isFavorite={isFavorite}
+        onToggleFavorite={toggleFavorite}
         onClose={() => setSearchOpen(false)}
-        onSelectArtwork={(art) => {
-          setSearchOpen(false);
-          setFullscreenArtwork(art);
-        }}
+      />
+
+      <FullscreenModal
+        artwork={fullscreenArtwork}
+        theme={theme}
+        onClose={() => setFullscreenArtwork(null)}
       />
     </SafeAreaView>
   );

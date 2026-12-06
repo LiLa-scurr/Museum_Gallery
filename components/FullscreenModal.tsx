@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Image,
-    Modal,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
     Pressable,
@@ -137,290 +136,283 @@ export function FullscreenModal({
   const progress = Math.min(1, Math.max(0, scrollOffset / scrollableRange));
   const thumbHeight = Math.max(
     36,
-    Math.min(scrollHeight, (scrollHeight / Math.max(1, contentHeight)) * scrollHeight)
+    Math.min(
+      scrollHeight,
+      (scrollHeight / Math.max(1, contentHeight)) * scrollHeight
+    )
   );
   const thumbTop = progress * Math.max(0, scrollHeight - thumbHeight);
 
   return (
-    <Modal
-      visible={Boolean(artwork)}
-      animationType="fade"
-      presentationStyle="fullScreen"
-      supportedOrientations={[
-        "portrait",
-        "portrait-upside-down",
-        "landscape",
-        "landscape-left",
-        "landscape-right",
-      ]}
-      onRequestClose={onClose}
-    >
-      <View style={[styles.outerFill, { backgroundColor: modalBg }]}>
-        <View
-          style={styles.scrollArea}
-          onLayout={(e) => {
-            const h = e.nativeEvent.layout.height;
-            if (h > 0) setScrollHeight(h);
-          }}
+    <View style={[styles.outerFill, { backgroundColor: modalBg }]}>
+      <View
+        style={styles.scrollArea}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          if (h > 0) setScrollHeight(h);
+        }}
+      >
+        <ScrollView
+          style={styles.pageScroll}
+          contentContainerStyle={styles.pageContent}
+          scrollEnabled={!isZooming}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={handlePageScroll}
+          onContentSizeChange={(_, h) => setContentHeight(Math.max(1, h))}
         >
-          <ScrollView
-            style={styles.pageScroll}
-            contentContainerStyle={styles.pageContent}
-            scrollEnabled={!isZooming}
-            showsVerticalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onScroll={handlePageScroll}
-            onContentSizeChange={(_, h) => setContentHeight(Math.max(1, h))}
-          >
-            <View style={{ height: 32 }} />
+          <View style={{ height: 32 }} />
 
-            <View
+          <View
+            style={[
+              styles.zoomOuter,
+              {
+                width,
+                height: frameHeight,
+                zIndex: isZooming ? 30 : 1,
+              },
+            ]}
+          >
+            {loadingDetail && !imageUri ? (
+              <View
+                style={[
+                  styles.artBorderBox,
+                  {
+                    width: frameWidth,
+                    height: frameHeight,
+                    backgroundColor: cardBg,
+                    borderColor: modalBorder,
+                    borderWidth: theme.borderWidth,
+                  },
+                ]}
+              >
+                <ActivityIndicator size="large" color={primaryText} />
+              </View>
+            ) : imageUri ? (
+              <ScrollView
+                style={[
+                  styles.zoomScroll,
+                  {
+                    width,
+                    height: isZooming
+                      ? Math.max(frameHeight, height - 40)
+                      : frameHeight,
+                  },
+                ]}
+                contentContainerStyle={[
+                  styles.zoomContent,
+                  {
+                    minWidth: width,
+                    minHeight: isZooming
+                      ? Math.max(frameHeight, height - 40)
+                      : frameHeight,
+                  },
+                ]}
+                maximumZoomScale={5}
+                minimumZoomScale={1}
+                bouncesZoom
+                nestedScrollEnabled
+                scrollEventThrottle={16}
+                onScroll={handleZoomScroll}
+                onScrollEndDrag={handleZoomScroll}
+                onMomentumScrollEnd={handleZoomScroll}
+                showsHorizontalScrollIndicator={false}
+                showsVerticalScrollIndicator={false}
+                centerContent
+              >
+                <View
+                  style={[
+                    styles.artBorderBox,
+                    {
+                      width: frameWidth,
+                      height: frameHeight,
+                      backgroundColor: cardBg,
+                      borderColor: modalBorder,
+                      borderWidth: theme.borderWidth,
+                    },
+                  ]}
+                >
+                  <Image
+                    source={{ uri: imageUri }}
+                    style={{
+                      width: frameWidth,
+                      height: frameHeight,
+                    }}
+                    resizeMode="cover"
+                    accessibilityLabel={`Fullscreen artwork: ${artwork.title}`}
+                  />
+                </View>
+              </ScrollView>
+            ) : (
+              <View
+                style={[
+                  styles.artBorderBox,
+                  {
+                    width: frameWidth,
+                    height: frameHeight,
+                    backgroundColor: cardBg,
+                    borderColor: modalBorder,
+                    borderWidth: theme.borderWidth,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.artPlaceholder,
+                    { color: primaryText, fontSize: theme.titleSize * 1.4 },
+                  ]}
+                >
+                  ART
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <Pressable
+            onPress={onClose}
+            disabled={isZooming}
+            accessibilityRole="button"
+            accessibilityLabel="Exit fullscreen"
+            style={[
+              styles.exitButton,
+              {
+                backgroundColor: cardBg,
+                borderColor: modalBorder,
+                borderWidth: theme.borderWidth,
+                opacity: isZooming ? 0.25 : 1,
+              },
+            ]}
+          >
+            <Text
               style={[
-                styles.zoomOuter,
-                {
-                  width,
-                  height: frameHeight,
-                  zIndex: isZooming ? 30 : 1,
-                },
+                styles.exitText,
+                { color: primaryText, fontSize: theme.titleSize },
               ]}
             >
-              {loadingDetail && !imageUri ? (
-                <View
-                  style={[
-                    styles.artBorderBox,
-                    {
-                      width: frameWidth,
-                      height: frameHeight,
-                      backgroundColor: cardBg,
-                      borderColor: modalBorder,
-                      borderWidth: theme.borderWidth,
-                    },
-                  ]}
-                >
-                  <ActivityIndicator size="large" color={primaryText} />
-                </View>
-              ) : imageUri ? (
-                <ScrollView
-                  style={[
-                    styles.zoomScroll,
-                    {
-                      width,
-                      height: isZooming
-                        ? Math.max(frameHeight, height - 40)
-                        : frameHeight,
-                    },
-                  ]}
-                  contentContainerStyle={[
-                    styles.zoomContent,
-                    {
-                      minWidth: width,
-                      minHeight: isZooming
-                        ? Math.max(frameHeight, height - 40)
-                        : frameHeight,
-                    },
-                  ]}
-                  maximumZoomScale={5}
-                  minimumZoomScale={1}
-                  bouncesZoom
-                  nestedScrollEnabled
-                  scrollEventThrottle={16}
-                  onScroll={handleZoomScroll}
-                  onScrollEndDrag={handleZoomScroll}
-                  onMomentumScrollEnd={handleZoomScroll}
-                  showsHorizontalScrollIndicator={false}
-                  showsVerticalScrollIndicator={false}
-                  centerContent
-                >
-                  <View
-                    style={[
-                      styles.artBorderBox,
-                      {
-                        width: frameWidth,
-                        height: frameHeight,
-                        backgroundColor: cardBg,
-                        borderColor: modalBorder,
-                        borderWidth: theme.borderWidth,
-                      },
-                    ]}
-                  >
-                    <Image
-                      source={{ uri: imageUri }}
-                      style={{
-                        width: frameWidth,
-                        height: frameHeight,
-                      }}
-                      resizeMode="cover"
-                      accessibilityLabel={`Fullscreen artwork: ${artwork.title}`}
-                    />
-                  </View>
-                </ScrollView>
-              ) : (
-                <View
-                  style={[
-                    styles.artBorderBox,
-                    {
-                      width: frameWidth,
-                      height: frameHeight,
-                      backgroundColor: cardBg,
-                      borderColor: modalBorder,
-                      borderWidth: theme.borderWidth,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.artPlaceholder,
-                      { color: primaryText, fontSize: theme.titleSize * 1.4 },
-                    ]}
-                  >
-                    ART
-                  </Text>
-                </View>
-              )}
-            </View>
+              Exit Fullscreen
+            </Text>
+          </Pressable>
 
-            <Pressable
-              onPress={onClose}
-              disabled={isZooming}
-              accessibilityRole="button"
-              accessibilityLabel="Exit fullscreen"
+          <View style={styles.metaBlock}>
+            <Text
               style={[
-                styles.exitButton,
+                styles.title,
+                { color: primaryText, fontSize: theme.titleSize * 1.15 },
+              ]}
+            >
+              {detail?.title ?? artwork.title}
+            </Text>
+
+            {(detail?.creator ?? artwork.creator) ? (
+              <Text
+                style={[
+                  styles.artist,
+                  { color: secondaryText, fontSize: theme.titleSize },
+                ]}
+              >
+                {detail?.creator ?? artwork.creator}
+              </Text>
+            ) : null}
+          </View>
+
+          {loadingDetail &&
+          visibleFacts.length === 0 &&
+          !detail?.description ? (
+            <ActivityIndicator size="small" color={secondaryText} />
+          ) : null}
+
+          {visibleFacts.length > 0 ? (
+            <View
+              style={[
+                styles.factsCard,
                 {
                   backgroundColor: cardBg,
                   borderColor: modalBorder,
                   borderWidth: theme.borderWidth,
-                  opacity: isZooming ? 0.25 : 1,
                 },
               ]}
             >
-              <Text
-                style={[
-                  styles.exitText,
-                  { color: primaryText, fontSize: theme.titleSize },
-                ]}
-              >
-                Exit Fullscreen
-              </Text>
-            </Pressable>
-
-            <View style={styles.metaBlock}>
-              <Text
-                style={[
-                  styles.title,
-                  { color: primaryText, fontSize: theme.titleSize * 1.15 },
-                ]}
-              >
-                {detail?.title ?? artwork.title}
-              </Text>
-
-              {(detail?.creator ?? artwork.creator) ? (
-                <Text
-                  style={[
-                    styles.artist,
-                    { color: secondaryText, fontSize: theme.titleSize },
-                  ]}
-                >
-                  {detail?.creator ?? artwork.creator}
-                </Text>
-              ) : null}
+              {visibleFacts.map((fact) => (
+                <View key={fact.label} style={styles.factRow}>
+                  <Text
+                    style={[
+                      styles.factLabel,
+                      { color: secondaryText, fontSize: theme.bodySize },
+                    ]}
+                  >
+                    {fact.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.factValue,
+                      { color: primaryText, fontSize: theme.bodySize },
+                    ]}
+                  >
+                    {fact.value}
+                  </Text>
+                </View>
+              ))}
             </View>
+          ) : null}
 
-            {loadingDetail && visibleFacts.length === 0 && !detail?.description ? (
-              <ActivityIndicator size="small" color={secondaryText} />
-            ) : null}
-
-            {visibleFacts.length > 0 ? (
-              <View
-                style={[
-                  styles.factsCard,
-                  {
-                    backgroundColor: cardBg,
-                    borderColor: modalBorder,
-                    borderWidth: theme.borderWidth,
-                  },
-                ]}
-              >
-                {visibleFacts.map((fact) => (
-                  <View key={fact.label} style={styles.factRow}>
-                    <Text
-                      style={[
-                        styles.factLabel,
-                        { color: secondaryText, fontSize: theme.bodySize },
-                      ]}
-                    >
-                      {fact.label}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.factValue,
-                        { color: primaryText, fontSize: theme.bodySize },
-                      ]}
-                    >
-                      {fact.value}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-
-            {detail?.description ? (
-              <View
-                style={[
-                  styles.descriptionCard,
-                  {
-                    backgroundColor: cardBg,
-                    borderColor: modalBorder,
-                    borderWidth: theme.borderWidth,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.descriptionText,
-                    { color: primaryText, fontSize: theme.bodySize },
-                  ]}
-                >
-                  {detail.description}
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={{ height: 32 }} />
-          </ScrollView>
-
-          {contentHeight > scrollHeight && (
+          {detail?.description ? (
             <View
-              pointerEvents="none"
               style={[
-                styles.scrollbarTrack,
+                styles.descriptionCard,
                 {
-                  height: scrollHeight,
-                  backgroundColor: modalBorder,
+                  backgroundColor: cardBg,
+                  borderColor: modalBorder,
+                  borderWidth: theme.borderWidth,
                 },
               ]}
             >
-              <View
+              <Text
                 style={[
-                  styles.scrollbarThumb,
-                  {
-                    height: thumbHeight,
-                    transform: [{ translateY: thumbTop }],
-                    backgroundColor: theme.accent,
-                  },
+                  styles.descriptionText,
+                  { color: primaryText, fontSize: theme.bodySize },
                 ]}
-              />
+              >
+                {detail.description}
+              </Text>
             </View>
-          )}
-        </View>
+          ) : null}
+
+          <View style={{ height: 32 }} />
+        </ScrollView>
+
+        {contentHeight > scrollHeight && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.scrollbarTrack,
+              {
+                height: scrollHeight,
+                backgroundColor: modalBorder,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.scrollbarThumb,
+                {
+                  height: thumbHeight,
+                  transform: [{ translateY: thumbTop }],
+                  backgroundColor: theme.accent,
+                },
+              ]}
+            />
+          </View>
+        )}
       </View>
-    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   outerFill: {
-    flex: 1,
+    ...StyleSheet.absoluteFill,
+    zIndex: 100,
+    elevation: 100,
   },
   scrollArea: {
     flex: 1,
