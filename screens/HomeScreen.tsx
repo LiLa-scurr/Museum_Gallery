@@ -21,8 +21,10 @@ import { useSettings } from "../hooks/useSettings";
 import { getTheme } from "../theme/colors";
 
 export default function HomeScreen() {
-  const { artworks, loading, error, reload } = useArtworks(10);
-  const { favorites, isFavorite, toggleFavorite } = useFavorites();
+  const { artworks, loading, error, serverError, isOfflineCache, reload } =
+    useArtworks(10);
+  const { favorites, isFavorite, getSavedImageUri, toggleFavorite } =
+    useFavorites();
   const {
     highContrast,
     dataSaver,
@@ -55,6 +57,10 @@ export default function HomeScreen() {
   );
   const thumbTop = progress * Math.max(0, listHeight - thumbHeight);
 
+  const fullscreenSavedUri = fullscreenArtwork
+    ? getSavedImageUri(fullscreenArtwork.id)
+    : null;
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <View style={styles.topBar}>
@@ -81,6 +87,53 @@ export default function HomeScreen() {
           </Text>
         </Pressable>
       </View>
+
+      {serverError || isOfflineCache ? (
+        <View style={styles.bannerWrap}>
+          <View
+            style={[
+              styles.noticeBanner,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                borderWidth: theme.borderWidth,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.noticeText,
+                { color: theme.textPrimary, fontSize: theme.bodySize },
+              ]}
+            >
+              {serverError ?? "Showing last saved artworks (offline cache)."}
+            </Text>
+            <Pressable
+              onPress={reload}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading artworks from server"
+              style={[
+                styles.smallRetryButton,
+                {
+                  backgroundColor: theme.background,
+                  borderColor: theme.border,
+                  borderWidth: theme.borderWidth,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: theme.textPrimary,
+                  fontWeight: "700",
+                  fontSize: theme.bodySize,
+                }}
+              >
+                Retry
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       {loading ? (
         <View style={styles.centered}>
@@ -145,6 +198,7 @@ export default function HomeScreen() {
               <ArtworkSlide
                 artwork={item}
                 isSaved={isFavorite(item.id)}
+                savedImageUri={getSavedImageUri(item.id)}
                 dataSaver={dataSaver}
                 theme={theme}
                 slideHeight={listHeight}
@@ -246,12 +300,15 @@ export default function HomeScreen() {
         theme={theme}
         dataSaver={dataSaver}
         isFavorite={isFavorite}
+        getSavedImageUri={getSavedImageUri}
         onToggleFavorite={toggleFavorite}
         onClose={() => setSearchOpen(false)}
       />
 
       <FullscreenModal
         artwork={fullscreenArtwork}
+        savedImageUri={fullscreenSavedUri}
+        dataSaver={dataSaver}
         theme={theme}
         onClose={() => setFullscreenArtwork(null)}
       />
@@ -267,6 +324,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 6,
+  },
+  bannerWrap: {
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+  },
+  noticeBanner: {
+    borderRadius: 10,
+    padding: 10,
+    gap: 8,
+  },
+  noticeText: {
+    fontWeight: "600",
+  },
+  smallRetryButton: {
+    alignSelf: "flex-start",
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
   },
   bottomBar: {
     paddingHorizontal: 16,

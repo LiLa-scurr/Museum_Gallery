@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     FlatList,
     Image,
@@ -10,6 +10,12 @@ import {
     View,
 } from "react-native";
 import type { Artwork } from "../api/museum";
+import type { SavedArtwork } from "../db/favorites";
+import {
+    hydrateLoadedUris,
+    isImageUriLoaded,
+    markImageUriLoaded,
+} from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
 import { FullscreenModal } from "./FullscreenModal";
 
@@ -18,7 +24,7 @@ interface MenuOverlayProps {
   theme: AppTheme;
   highContrast: boolean;
   dataSaver: boolean;
-  favorites: Artwork[];
+  favorites: SavedArtwork[];
   onToggleHighContrast: () => void;
   onToggleDataSaver: () => void;
   onRemoveFavorite: (artwork: Artwork) => void;
@@ -37,10 +43,35 @@ export function MenuOverlay({
   onClose,
 }: MenuOverlayProps) {
   const { width, height } = useWindowDimensions();
-  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
+  const [selectedArtwork, setSelectedArtwork] = useState<SavedArtwork | null>(
+    null
+  );
+  const [manuallyLoadedIds, setManuallyLoadedIds] = useState<
+    Record<number, boolean>
+  >({});
+  const [failedIds, setFailedIds] = useState<Record<number, boolean>>({});
+  const [cacheTick, setCacheTick] = useState<number>(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    hydrateLoadedUris().then(() => {
+      setCacheTick((t) => t + 1);
+    });
+  }, [visible]);
 
   const cardImageHeight = Math.max(130, Math.min(200, Math.floor(height * 0.19)));
   const cardImageWidth = Math.max(160, width - 32);
+
+  const handleManualLoad = (id: number) => {
+    setFailedIds((prev) => ({ ...prev, [id]: false }));
+    setManuallyLoadedIds((prev) => ({ ...prev, [id]: true }));
+  };
+
+  const handleImageLoaded = async (id: number, uri: string) => {
+    setFailedIds((prev) => ({ ...prev, [id]: false }));
+    await markImageUriLoaded(uri);
+    setCacheTick((t) => t + 1);
+  };
 
   return (
     <Modal
@@ -58,6 +89,7 @@ export function MenuOverlay({
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <FlatList
           data={favorites}
+          extraData={{ dataSaver, manuallyLoadedIds, failedIds, cacheTick }}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
@@ -250,145 +282,224 @@ export function MenuOverlay({
             </View>
           }
           ListFooterComponent={<View style={{ height: 28 }} />}
-          renderItem={({ item }) => (
-            <View
-              style={[
-                styles.resultCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                  borderWidth: theme.borderWidth,
-                },
-              ]}
-            >
+          renderItem={({ item }) => {
+            const effectiveUri = item.localImageUri ?? item.imageUrl;
+            const alreadyKnown =
+              Boolean(item.localImageUri) || isImageUriLoaded(effectiveUri);
+            const isLoadedManually = Boolean(manuallyLoadedIds[item.id]);
+            const hasFailed = Boolean(failedIds[item.id]);
+            const shouldHideForDataSaver =
+              dataSaver && !alreadyKnown && !isLoadedManually;
+
+            return (
               <View
                 style={[
-                  styles.imageBox,
+                  styles.resultCard,
                   {
-                    width: cardImageWidth,
-                    height: cardImageHeight,
-                    backgroundColor: theme.background,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    borderWidth: theme.borderWidth,
                   },
                 ]}
               >
-                {dataSaver ? (
-                  <Text
-                    style={{
-                      color: theme.textSecondary,
-                      fontSize: theme.bodySize,
-                      fontWeight: "700",
-                    }}
-                  >
-                    Image hidden (Data Saver)
-                  </Text>
-                ) : item.imageUrl ? (
-                  <Image
-                    source={{ uri: item.imageUrl }}
-                    style={{
+                <View
+                  style={[
+                    styles.imageBox,
+                    {
                       width: cardImageWidth,
                       height: cardImageHeight,
-                    }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Text
-                    style={{
-                      color: theme.textSecondary,
-                      fontSize: theme.bodySize,
-                      fontWeight: "700",
-                    }}
-                  >
-                    No Image
-                  </Text>
-                )}
-
-                <Pressable
-                  onPress={() => setSelectedArtwork(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${item.title} in fullscreen`}
-                  style={[
-                    styles.fullscreenBadge,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      borderWidth: theme.borderWidth,
+                      backgroundColor: theme.background,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.fullscreenBadgeText,
-                      {
-                        color: theme.textPrimary,
+                  {shouldHideForDataSaver ? (
+                    <View style={styles.dataSaverBox}>
+                      <Text
+                        style={{
+                          color: theme.textSecondary,
+                          fontSize: theme.bodySize,
+                          fontWeight: "700",
+                        }}
+                      >
+                        Image hidden (Data Saver)
+                      </Text>
+                      {effectiveUri ? (
+                        <Pressable
+                          onPress={() => handleManualLoad(item.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Tap to load image for ${item.title}`}
+                          style={[
+                            styles.tapToLoadButton,
+                            {
+                              backgroundColor: theme.surface,
+                              borderColor: theme.border,
+                              borderWidth: theme.borderWidth,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: theme.textPrimary,
+                              fontSize: theme.bodySize,
+                              fontWeight: "700",
+                            }}
+                          >
+                            Tap to load image
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : hasFailed ? (
+                    <View style={styles.dataSaverBox}>
+                      <Text
+                        style={{
+                          color: theme.textPrimary,
+                          fontSize: theme.bodySize,
+                          fontWeight: "700",
+                          textAlign: "center",
+                        }}
+                      >
+                        Image server unreachable or timed out.
+                      </Text>
+                      <Pressable
+                        onPress={() => handleManualLoad(item.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Retry image for ${item.title}`}
+                        style={[
+                          styles.tapToLoadButton,
+                          {
+                            backgroundColor: theme.surface,
+                            borderColor: theme.border,
+                            borderWidth: theme.borderWidth,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: theme.textPrimary,
+                            fontSize: theme.bodySize,
+                            fontWeight: "700",
+                          }}
+                        >
+                          Retry
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : effectiveUri ? (
+                    <Image
+                      source={{ uri: effectiveUri }}
+                      style={{
+                        width: cardImageWidth,
+                        height: cardImageHeight,
+                      }}
+                      resizeMode="cover"
+                      onLoad={() => handleImageLoaded(item.id, effectiveUri)}
+                      onError={() =>
+                        setFailedIds((prev) => ({ ...prev, [item.id]: true }))
+                      }
+                    />
+                  ) : (
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
                         fontSize: theme.bodySize,
-                      },
-                    ]}
-                  >
-                    Fullscreen
-                  </Text>
-                </Pressable>
-              </View>
+                        fontWeight: "700",
+                      }}
+                    >
+                      No Image
+                    </Text>
+                  )}
 
-              <View style={styles.metaRow}>
-                <View style={styles.cardMetaText}>
-                  <Text
+                  <Pressable
+                    onPress={() => setSelectedArtwork(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${item.title} in fullscreen`}
                     style={[
-                      styles.resultTitle,
+                      styles.fullscreenBadge,
                       {
-                        color: theme.textPrimary,
-                        fontSize: theme.titleSize,
+                        backgroundColor: theme.surface,
+                        borderColor: theme.border,
+                        borderWidth: theme.borderWidth,
                       },
                     ]}
                   >
-                    {item.title}
-                  </Text>
-                  {item.creator ? (
                     <Text
                       style={[
-                        styles.resultCreator,
+                        styles.fullscreenBadgeText,
                         {
-                          color: theme.textSecondary,
+                          color: theme.textPrimary,
                           fontSize: theme.bodySize,
                         },
                       ]}
                     >
-                      {item.creator}
+                      Fullscreen
                     </Text>
-                  ) : null}
+                  </Pressable>
                 </View>
 
-                <Pressable
-                  onPress={() => onRemoveFavorite(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${item.title} from saved works`}
-                  style={[
-                    styles.removeButton,
-                    {
-                      backgroundColor: theme.statusOn,
-                      borderColor: theme.border,
-                      borderWidth: theme.borderWidth,
-                    },
-                  ]}
-                >
-                  <Text
+                <View style={styles.metaRow}>
+                  <View style={styles.cardMetaText}>
+                    <Text
+                      style={[
+                        styles.resultTitle,
+                        {
+                          color: theme.textPrimary,
+                          fontSize: theme.titleSize,
+                        },
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                    {item.creator ? (
+                      <Text
+                        style={[
+                          styles.resultCreator,
+                          {
+                            color: theme.textSecondary,
+                            fontSize: theme.bodySize,
+                          },
+                        ]}
+                      >
+                        {item.creator}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <Pressable
+                    onPress={() => onRemoveFavorite(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item.title} from saved works`}
                     style={[
-                      styles.removeButtonText,
+                      styles.removeButton,
                       {
-                        color: theme.statusOnText,
-                        fontSize: theme.bodySize,
+                        backgroundColor: theme.statusOn,
+                        borderColor: theme.border,
+                        borderWidth: theme.borderWidth,
                       },
                     ]}
                   >
-                    SAVED
-                  </Text>
-                </Pressable>
+                    <Text
+                      style={[
+                        styles.removeButtonText,
+                        {
+                          color: theme.statusOnText,
+                          fontSize: theme.bodySize,
+                        },
+                      ]}
+                    >
+                      SAVED
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
-            </View>
-          )}
+            );
+          }}
         />
 
         <FullscreenModal
           artwork={selectedArtwork}
+          savedImageUri={selectedArtwork?.localImageUri ?? null}
+          dataSaver={dataSaver}
           theme={theme}
           onClose={() => setSelectedArtwork(null)}
         />
@@ -474,6 +585,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
+  },
+  dataSaverBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: 12,
+  },
+  tapToLoadButton: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
   },
   fullscreenBadge: {
     position: "absolute",

@@ -1,10 +1,17 @@
+import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Artwork } from "../api/museum";
+import {
+    hydrateLoadedUris,
+    isImageUriLoaded,
+    markImageUriLoaded,
+} from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
 
 interface ArtworkSlideProps {
   artwork: Artwork;
   isSaved: boolean;
+  savedImageUri?: string | null;
   dataSaver: boolean;
   theme: AppTheme;
   slideHeight: number;
@@ -15,12 +22,64 @@ interface ArtworkSlideProps {
 export function ArtworkSlide({
   artwork,
   isSaved,
+  savedImageUri,
   dataSaver,
   theme,
   slideHeight,
   onToggleSave,
   onOpenFullscreen,
 }: ArtworkSlideProps) {
+  const effectiveUri = isSaved
+    ? savedImageUri ?? artwork.imageUrl
+    : artwork.imageUrl;
+
+  const [loadedManually, setLoadedManually] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [alreadyLoaded, setAlreadyLoaded] = useState<boolean>(() =>
+    Boolean(savedImageUri) || isImageUriLoaded(effectiveUri)
+  );
+  const [retryToken, setRetryToken] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoadedManually(false);
+    setImageFailed(false);
+    setRetryToken(0);
+
+    if (savedImageUri || isImageUriLoaded(effectiveUri)) {
+      setAlreadyLoaded(true);
+      return;
+    }
+
+    setAlreadyLoaded(false);
+    hydrateLoadedUris().then(() => {
+      if (active && (savedImageUri || isImageUriLoaded(effectiveUri))) {
+        setAlreadyLoaded(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [artwork.id, effectiveUri, savedImageUri]);
+
+  const shouldBlockForDataSaver =
+    dataSaver && !alreadyLoaded && !loadedManually;
+
+  const handleImageLoad = async () => {
+    setImageFailed(false);
+    setAlreadyLoaded(true);
+    if (effectiveUri) {
+      await markImageUriLoaded(effectiveUri);
+    }
+  };
+
+  const handleRetry = () => {
+    setImageFailed(false);
+    setLoadedManually(true);
+    setRetryToken((n) => n + 1);
+  };
+
   return (
     <View style={[styles.slide, { height: slideHeight }]}>
       <View
@@ -33,7 +92,7 @@ export function ArtworkSlide({
           },
         ]}
       >
-        {dataSaver ? (
+        {shouldBlockForDataSaver ? (
           <View style={styles.centerBox}>
             <Text
               style={[
@@ -41,14 +100,74 @@ export function ArtworkSlide({
                 { color: theme.textSecondary, fontSize: theme.bodySize },
               ]}
             >
-              Data Saver active — tap Fullscreen to load image
+              Data Saver active
             </Text>
+            {effectiveUri ? (
+              <Pressable
+                onPress={() => setLoadedManually(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Tap to load image"
+                style={[
+                  styles.actionButton,
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                    borderWidth: theme.borderWidth,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.actionButtonText,
+                    { color: theme.textPrimary, fontSize: theme.bodySize },
+                  ]}
+                >
+                  Tap to load image
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-        ) : artwork.imageUrl ? (
+        ) : imageFailed ? (
+          <View style={styles.centerBox}>
+            <Text
+              style={[
+                styles.errorText,
+                { color: theme.textPrimary, fontSize: theme.bodySize },
+              ]}
+            >
+              Image server unreachable or timed out.
+            </Text>
+            <Pressable
+              onPress={handleRetry}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading image"
+              style={[
+                styles.actionButton,
+                {
+                  backgroundColor: theme.background,
+                  borderColor: theme.border,
+                  borderWidth: theme.borderWidth,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.actionButtonText,
+                  { color: theme.textPrimary, fontSize: theme.bodySize },
+                ]}
+              >
+                Retry
+              </Text>
+            </Pressable>
+          </View>
+        ) : effectiveUri ? (
           <Image
-            source={{ uri: artwork.imageUrl }}
+            key={`${effectiveUri}-${retryToken}`}
+            source={{ uri: effectiveUri }}
             style={styles.image}
             resizeMode="cover"
+            onLoad={handleImageLoad}
+            onError={() => setImageFailed(true)}
             accessibilityLabel={`Artwork: ${artwork.title}`}
           />
         ) : (
@@ -163,12 +282,27 @@ const styles = StyleSheet.create({
   },
   centerBox: {
     padding: 16,
+    gap: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   placeholderText: {
     fontWeight: "700",
     textAlign: "center",
+  },
+  errorText: {
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  actionButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  actionButtonText: {
+    fontWeight: "700",
   },
   fullscreenButton: {
     position: "absolute",

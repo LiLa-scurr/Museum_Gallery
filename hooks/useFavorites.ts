@@ -1,9 +1,14 @@
+// hooks/useFavorites.ts
 import { useCallback, useEffect, useState } from "react";
 import type { Artwork } from "../api/museum";
-import { getFavorites, toggleFavorite as toggleFavoriteInDb } from "../db/favorites";
+import {
+    getFavorites,
+    toggleFavorite as toggleFavoriteInDb,
+    type SavedArtwork,
+} from "../db/favorites";
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState<Artwork[]>([]);
+  const [favorites, setFavorites] = useState<SavedArtwork[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadFavorites = useCallback(async () => {
@@ -30,5 +35,21 @@ export function useFavorites() {
     [favorites]
   );
 
-  return { favorites, loading, toggleFavorite, isFavorite, reload: loadFavorites };
+  const getSavedImageUri = useCallback(
+    (id: number): string | null => {
+      const found = favorites.find((item) => item.id === id);
+      if (!found) return null;
+      return found.localImageUri ?? found.imageUrl ?? null;
+    },
+    [favorites]
+  );
+
+  return {
+    favorites,
+    loading,
+    toggleFavorite,
+    isFavorite,
+    getSavedImageUri,
+    reload: loadFavorites,
+  };
 }

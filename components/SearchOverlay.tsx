@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ActivityIndicator,
     FlatList,
@@ -12,6 +12,11 @@ import {
     View,
 } from "react-native";
 import { type Artwork, searchArtworks } from "../api/museum";
+import {
+    hydrateLoadedUris,
+    isImageUriLoaded,
+    markImageUriLoaded,
+} from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
 import { FullscreenModal } from "./FullscreenModal";
 
@@ -22,8 +27,16 @@ interface SearchOverlayProps {
   theme: AppTheme;
   dataSaver?: boolean;
   isFavorite?: (id: number) => boolean;
+  getSavedImageUri?: (id: number) => string | null;
   onToggleFavorite?: (artwork: Artwork) => void;
   onClose: () => void;
+}
+
+function formatSearchServerError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return `Museum server unreachable (${err.message}). Please try again later.`;
+  }
+  return `${fallback} Please try again later.`;
 }
 
 export function SearchOverlay({
@@ -31,6 +44,7 @@ export function SearchOverlay({
   theme,
   dataSaver = false,
   isFavorite,
+  getSavedImageUri,
   onToggleFavorite,
   onClose,
 }: SearchOverlayProps) {
@@ -47,8 +61,34 @@ export function SearchOverlay({
   const [error, setError] = useState<string | null>(null);
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
 
+  const [manuallyLoadedIds, setManuallyLoadedIds] = useState<
+    Record<number, boolean>
+  >({});
+  const [failedImageIds, setFailedImageIds] = useState<Record<number, boolean>>(
+    {}
+  );
+  const [cacheTick, setCacheTick] = useState<number>(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    hydrateLoadedUris().then(() => {
+      setCacheTick((t) => t + 1);
+    });
+  }, [visible]);
+
   const cardImageHeight = Math.max(135, Math.min(210, Math.floor(height * 0.2)));
   const cardImageWidth = Math.max(160, width - 32);
+
+  const handleManualLoadImage = (id: number) => {
+    setFailedImageIds((prev) => ({ ...prev, [id]: false }));
+    setManuallyLoadedIds((prev) => ({ ...prev, [id]: true }));
+  };
+
+  const handleImageLoaded = async (id: number, uri: string) => {
+    setFailedImageIds((prev) => ({ ...prev, [id]: false }));
+    await markImageUriLoaded(uri);
+    setCacheTick((t) => t + 1);
+  };
 
   const runSearch = async () => {
     const trimmed = query.trim();
@@ -61,6 +101,7 @@ export function SearchOverlay({
     setHasSearched(true);
     setLoading(true);
     setActiveQuery(trimmed);
+    setFailedImageIds({});
 
     try {
       const response = await searchArtworks(trimmed, 0, PAGE_SIZE);
@@ -69,7 +110,7 @@ export function SearchOverlay({
     } catch (err) {
       setResults([]);
       setTotal(0);
-      setError(err instanceof Error ? err.message : "Search failed.");
+      setError(formatSearchServerError(err, "Search failed."));
     } finally {
       setLoading(false);
     }
@@ -96,7 +137,7 @@ export function SearchOverlay({
       setTotal(response.total);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not load more results."
+        formatSearchServerError(err, "Could not load more results.")
       );
     } finally {
       setLoadingMore(false);
@@ -160,6 +201,10 @@ export function SearchOverlay({
       </View>
     );
   };
+
+  const selectedSavedUri = selectedArtwork
+    ? getSavedImageUri?.(selectedArtwork.id) ?? null
+    : null;
 
   return (
     <Modal
@@ -272,14 +317,50 @@ export function SearchOverlay({
           ) : null}
 
           {error ? (
-            <Text
+            <View
               style={[
-                styles.errorText,
-                { color: theme.statusOff, fontSize: theme.bodySize },
+                styles.errorBox,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  borderWidth: theme.borderWidth,
+                },
               ]}
             >
-              {error}
-            </Text>
+              <Text
+                style={[
+                  styles.errorText,
+                  { color: theme.textPrimary, fontSize: theme.bodySize },
+                ]}
+              >
+                {error}
+              </Text>
+              {activeQuery ? (
+                <Pressable
+                  onPress={runSearch}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry search"
+                  style={[
+                    styles.smallActionButton,
+                    {
+                      backgroundColor: theme.background,
+                      borderColor: theme.border,
+                      borderWidth: theme.borderWidth,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.textPrimary,
+                      fontSize: theme.bodySize,
+                      fontWeight: "700",
+                    }}
+                  >
+                    Retry
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
 
@@ -295,6 +376,12 @@ export function SearchOverlay({
         ) : (
           <FlatList
             data={results}
+            extraData={{
+              dataSaver,
+              manuallyLoadedIds,
+              failedImageIds,
+              cacheTick,
+            }}
             keyExtractor={(item) => String(item.id)}
             contentContainerStyle={styles.listContent}
             ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
@@ -302,6 +389,15 @@ export function SearchOverlay({
             ListFooterComponent={renderFooterComponent()}
             renderItem={({ item }) => {
               const saved = isFavorite ? isFavorite(item.id) : false;
+              const savedUri = getSavedImageUri?.(item.id) ?? null;
+              const effectiveUri = savedUri ?? item.imageUrl;
+
+              const alreadyKnown =
+                Boolean(savedUri) || isImageUriLoaded(effectiveUri);
+              const isLoadedManually = Boolean(manuallyLoadedIds[item.id]);
+              const hasFailed = Boolean(failedImageIds[item.id]);
+              const shouldHideForDataSaver =
+                dataSaver && !alreadyKnown && !isLoadedManually;
 
               return (
                 <View
@@ -324,24 +420,94 @@ export function SearchOverlay({
                       },
                     ]}
                   >
-                    {dataSaver ? (
-                      <Text
-                        style={{
-                          color: theme.textSecondary,
-                          fontSize: theme.bodySize,
-                          fontWeight: "700",
-                        }}
-                      >
-                        Image hidden (Data Saver)
-                      </Text>
-                    ) : item.imageUrl ? (
+                    {shouldHideForDataSaver ? (
+                      <View style={styles.imageStateBox}>
+                        <Text
+                          style={{
+                            color: theme.textSecondary,
+                            fontSize: theme.bodySize,
+                            fontWeight: "700",
+                          }}
+                        >
+                          Image hidden (Data Saver)
+                        </Text>
+                        {effectiveUri ? (
+                          <Pressable
+                            onPress={() => handleManualLoadImage(item.id)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Tap to load image for ${item.title}`}
+                            style={[
+                              styles.smallActionButton,
+                              {
+                                backgroundColor: theme.surface,
+                                borderColor: theme.border,
+                                borderWidth: theme.borderWidth,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                color: theme.textPrimary,
+                                fontSize: theme.bodySize,
+                                fontWeight: "700",
+                              }}
+                            >
+                              Tap to load image
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : hasFailed ? (
+                      <View style={styles.imageStateBox}>
+                        <Text
+                          style={{
+                            color: theme.textPrimary,
+                            fontSize: theme.bodySize,
+                            fontWeight: "700",
+                            textAlign: "center",
+                          }}
+                        >
+                          Image server unreachable or timed out.
+                        </Text>
+                        <Pressable
+                          onPress={() => handleManualLoadImage(item.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Retry image for ${item.title}`}
+                          style={[
+                            styles.smallActionButton,
+                            {
+                              backgroundColor: theme.surface,
+                              borderColor: theme.border,
+                              borderWidth: theme.borderWidth,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: theme.textPrimary,
+                              fontSize: theme.bodySize,
+                              fontWeight: "700",
+                            }}
+                          >
+                            Retry
+                          </Text>
+                        </Pressable>
+                      </View>
+                    ) : effectiveUri ? (
                       <Image
-                        source={{ uri: item.imageUrl }}
+                        source={{ uri: effectiveUri }}
                         style={{
                           width: cardImageWidth,
                           height: cardImageHeight,
                         }}
                         resizeMode="cover"
+                        onLoad={() => handleImageLoaded(item.id, effectiveUri)}
+                        onError={() =>
+                          setFailedImageIds((prev) => ({
+                            ...prev,
+                            [item.id]: true,
+                          }))
+                        }
                       />
                     ) : (
                       <Text
@@ -452,6 +618,8 @@ export function SearchOverlay({
 
         <FullscreenModal
           artwork={selectedArtwork}
+          savedImageUri={selectedSavedUri}
+          dataSaver={dataSaver}
           theme={theme}
           onClose={() => setSelectedArtwork(null)}
         />
@@ -503,8 +671,26 @@ const styles = StyleSheet.create({
   summaryText: {
     fontWeight: "600",
   },
+  errorBox: {
+    borderRadius: 10,
+    padding: 12,
+    gap: 8,
+  },
   errorText: {
     fontWeight: "600",
+  },
+  imageStateBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: 12,
+  },
+  smallActionButton: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
   },
   listContent: {
     paddingHorizontal: 16,

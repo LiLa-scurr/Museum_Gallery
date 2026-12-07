@@ -16,16 +16,25 @@ import {
     type ArtworkDetail,
     getArtworkDetail,
 } from "../api/museum";
+import {
+    hydrateLoadedUris,
+    isImageUriLoaded,
+    markImageUriLoaded,
+} from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
 
 interface FullscreenModalProps {
   artwork: Artwork | null;
+  savedImageUri?: string | null;
+  dataSaver?: boolean;
   theme: AppTheme;
   onClose: () => void;
 }
 
 export function FullscreenModal({
   artwork,
+  savedImageUri = null,
+  dataSaver = false,
   theme,
   onClose,
 }: FullscreenModalProps) {
@@ -34,6 +43,15 @@ export function FullscreenModal({
   const [detail, setDetail] = useState<ArtworkDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
   const [isZooming, setIsZooming] = useState<boolean>(false);
+  const [loadedManually, setLoadedManually] = useState<boolean>(false);
+  const [imageFailed, setImageFailed] = useState<boolean>(false);
+  const [retryToken, setRetryToken] = useState<number>(0);
+
+  const imageUri = savedImageUri ?? detail?.uri ?? artwork?.imageUrl ?? null;
+
+  const [alreadyLoaded, setAlreadyLoaded] = useState<boolean>(() =>
+    Boolean(savedImageUri) || isImageUriLoaded(imageUri)
+  );
 
   const [scrollHeight, setScrollHeight] = useState<number>(1);
   const [scrollOffset, setScrollOffset] = useState<number>(0);
@@ -43,14 +61,33 @@ export function FullscreenModal({
     let active = true;
     setScrollOffset(0);
     setIsZooming(false);
+    setLoadedManually(false);
+    setImageFailed(false);
+    setRetryToken(0);
 
     if (!artwork) {
       setDetail(null);
+      setAlreadyLoaded(false);
       return;
     }
 
+    const initialUri = savedImageUri ?? artwork.imageUrl ?? null;
+    setAlreadyLoaded(Boolean(savedImageUri) || isImageUriLoaded(initialUri));
+
+    hydrateLoadedUris().then(() => {
+      if (!active) return;
+      setDetail((currentDetail) => {
+        const currentUri =
+          savedImageUri ?? currentDetail?.uri ?? artwork.imageUrl ?? null;
+        if (Boolean(savedImageUri) || isImageUriLoaded(currentUri)) {
+          setAlreadyLoaded(true);
+        }
+        return currentDetail;
+      });
+    });
+
     setDetail({
-      uri: artwork.imageUrl,
+      uri: initialUri,
       aspectRatio: 1,
       title: artwork.title,
       creator: artwork.creator,
@@ -67,10 +104,18 @@ export function FullscreenModal({
 
     getArtworkDetail(artwork.id)
       .then((full) => {
-        if (active) setDetail(full);
+        if (!active) return;
+        const resolvedUri = savedImageUri ?? full.uri ?? artwork.imageUrl ?? null;
+        setDetail({
+          ...full,
+          uri: resolvedUri,
+        });
+        if (Boolean(savedImageUri) || isImageUriLoaded(resolvedUri)) {
+          setAlreadyLoaded(true);
+        }
       })
       .catch(() => {
-        // Basisdaten bleiben erhalten
+        // Offline oder Fehler: Basisdaten bleiben erhalten
       })
       .finally(() => {
         if (active) setLoadingDetail(false);
@@ -79,11 +124,33 @@ export function FullscreenModal({
     return () => {
       active = false;
     };
-  }, [artwork]);
+  }, [artwork, savedImageUri]);
+
+  useEffect(() => {
+    if (Boolean(savedImageUri) || isImageUriLoaded(imageUri)) {
+      setAlreadyLoaded(true);
+    }
+  }, [imageUri, savedImageUri]);
 
   if (!artwork) return null;
 
-  const imageUri = detail?.uri ?? artwork.imageUrl;
+  const shouldBlockForDataSaver =
+    dataSaver && !alreadyLoaded && !loadedManually;
+
+  const handleImageLoad = async () => {
+    setImageFailed(false);
+    setAlreadyLoaded(true);
+    if (imageUri) {
+      await markImageUriLoaded(imageUri);
+    }
+  };
+
+  const handleRetry = () => {
+    setImageFailed(false);
+    setLoadedManually(true);
+    setRetryToken((n) => n + 1);
+  };
+
   const ratio =
     detail?.aspectRatio && detail.aspectRatio > 0 ? detail.aspectRatio : 4 / 3;
 
@@ -163,7 +230,109 @@ export function FullscreenModal({
               },
             ]}
           >
-            {loadingDetail && !imageUri ? (
+            {shouldBlockForDataSaver ? (
+              <View
+                style={[
+                  styles.artBorderBox,
+                  {
+                    width: frameWidth,
+                    height: frameHeight,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    borderWidth: theme.borderWidth,
+                    gap: 12,
+                    padding: 16,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.artPlaceholder,
+                    {
+                      color: theme.textSecondary,
+                      fontSize: theme.bodySize,
+                    },
+                  ]}
+                >
+                  Data Saver active
+                </Text>
+                {imageUri ? (
+                  <Pressable
+                    onPress={() => setLoadedManually(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tap to load image"
+                    style={[
+                      styles.tapToLoadButton,
+                      {
+                        backgroundColor: theme.background,
+                        borderColor: theme.border,
+                        borderWidth: theme.borderWidth,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: theme.textPrimary,
+                        fontSize: theme.bodySize,
+                        fontWeight: "700",
+                      }}
+                    >
+                      Tap to load image
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : imageFailed ? (
+              <View
+                style={[
+                  styles.artBorderBox,
+                  {
+                    width: frameWidth,
+                    height: frameHeight,
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    borderWidth: theme.borderWidth,
+                    gap: 12,
+                    padding: 16,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.artPlaceholder,
+                    {
+                      color: theme.textPrimary,
+                      fontSize: theme.bodySize,
+                    },
+                  ]}
+                >
+                  Image server unreachable or timed out.
+                </Text>
+                <Pressable
+                  onPress={handleRetry}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry loading image"
+                  style={[
+                    styles.tapToLoadButton,
+                    {
+                      backgroundColor: theme.background,
+                      borderColor: theme.border,
+                      borderWidth: theme.borderWidth,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.textPrimary,
+                      fontSize: theme.bodySize,
+                      fontWeight: "700",
+                    }}
+                  >
+                    Retry
+                  </Text>
+                </Pressable>
+              </View>
+            ) : loadingDetail && !imageUri ? (
               <View
                 style={[
                   styles.artBorderBox,
@@ -223,12 +392,15 @@ export function FullscreenModal({
                   ]}
                 >
                   <Image
+                    key={`${imageUri}-${retryToken}`}
                     source={{ uri: imageUri }}
                     style={{
                       width: frameWidth,
                       height: frameHeight,
                     }}
                     resizeMode="cover"
+                    onLoad={handleImageLoad}
+                    onError={() => setImageFailed(true)}
                     accessibilityLabel={`Fullscreen artwork: ${artwork.title}`}
                   />
                 </View>
@@ -443,6 +615,13 @@ const styles = StyleSheet.create({
   artPlaceholder: {
     fontWeight: "700",
     textAlign: "center",
+  },
+  tapToLoadButton: {
+    minHeight: 42,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
   },
   exitButton: {
     alignSelf: "center",
