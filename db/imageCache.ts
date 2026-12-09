@@ -1,12 +1,31 @@
-// db/imageCache.ts
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const LOADED_IMAGES_KEY = "@museum_gallery:loaded_image_uris";
 const loadedUriSet = new Set<string>();
 let hydrated = false;
 
-async function hydrateLoadedUris(): Promise<void> {
-  if (hydrated) return;
+type CacheListener = () => void;
+const listeners = new Set<CacheListener>();
+
+function notifyListeners(): void {
+  listeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignorieren
+    }
+  });
+}
+
+export function subscribeImageCache(listener: CacheListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+async function hydrateLoadedUris(force = false): Promise<void> {
+  if (hydrated && !force) return;
   hydrated = true;
   try {
     const raw = await AsyncStorage.getItem(LOADED_IMAGES_KEY);
@@ -34,7 +53,7 @@ export async function markImageUriLoaded(
 ): Promise<void> {
   if (!uri) return;
   await hydrateLoadedUris();
-  if (loadedUriSet.has(uri)) return;
+  const wasAdded = !loadedUriSet.has(uri);
   loadedUriSet.add(uri);
   try {
     await AsyncStorage.setItem(
@@ -43,6 +62,9 @@ export async function markImageUriLoaded(
     );
   } catch {
     // Ignorieren
+  }
+  if (wasAdded) {
+    notifyListeners();
   }
 }
 

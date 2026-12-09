@@ -177,7 +177,7 @@ export function SearchOverlay({
           style={[
             styles.loadMoreButton,
             {
-              backgroundColor: theme.surface,
+              backgroundColor: theme.buttonBg,
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
               opacity: loadingMore ? 0.65 : 1,
@@ -185,12 +185,12 @@ export function SearchOverlay({
           ]}
         >
           {loadingMore ? (
-            <ActivityIndicator size="small" color={theme.textPrimary} />
+            <ActivityIndicator size="small" color={theme.buttonText} />
           ) : (
             <Text
               style={[
                 styles.buttonText,
-                { color: theme.textPrimary, fontSize: theme.titleSize },
+                { color: theme.buttonText, fontSize: theme.titleSize },
               ]}
             >
               Load More
@@ -238,7 +238,7 @@ export function SearchOverlay({
               style={[
                 styles.closeButton,
                 {
-                  backgroundColor: theme.surface,
+                  backgroundColor: theme.buttonBg,
                   borderColor: theme.border,
                   borderWidth: theme.borderWidth,
                 },
@@ -247,7 +247,7 @@ export function SearchOverlay({
               <Text
                 style={[
                   styles.buttonText,
-                  { color: theme.textPrimary, fontSize: theme.bodySize },
+                  { color: theme.buttonText, fontSize: theme.bodySize },
                 ]}
               >
                 Close
@@ -288,7 +288,7 @@ export function SearchOverlay({
             style={[
               styles.searchButton,
               {
-                backgroundColor: theme.accent,
+                backgroundColor: theme.buttonBg,
                 borderColor: theme.border,
                 borderWidth: theme.borderWidth,
                 opacity: loading ? 0.6 : 1,
@@ -298,7 +298,7 @@ export function SearchOverlay({
             <Text
               style={[
                 styles.buttonText,
-                { color: theme.accentText, fontSize: theme.titleSize },
+                { color: theme.buttonText, fontSize: theme.titleSize },
               ]}
             >
               Search
@@ -343,7 +343,7 @@ export function SearchOverlay({
                   style={[
                     styles.smallActionButton,
                     {
-                      backgroundColor: theme.background,
+                      backgroundColor: theme.buttonBg,
                       borderColor: theme.border,
                       borderWidth: theme.borderWidth,
                     },
@@ -351,7 +351,7 @@ export function SearchOverlay({
                 >
                   <Text
                     style={{
-                      color: theme.textPrimary,
+                      color: theme.buttonText,
                       fontSize: theme.bodySize,
                       fontWeight: "700",
                     }}
@@ -439,7 +439,7 @@ export function SearchOverlay({
                             style={[
                               styles.smallActionButton,
                               {
-                                backgroundColor: theme.surface,
+                                backgroundColor: theme.buttonBg,
                                 borderColor: theme.border,
                                 borderWidth: theme.borderWidth,
                               },
@@ -447,7 +447,7 @@ export function SearchOverlay({
                           >
                             <Text
                               style={{
-                                color: theme.textPrimary,
+                                color: theme.buttonText,
                                 fontSize: theme.bodySize,
                                 fontWeight: "700",
                               }}
@@ -476,7 +476,7 @@ export function SearchOverlay({
                           style={[
                             styles.smallActionButton,
                             {
-                              backgroundColor: theme.surface,
+                              backgroundColor: theme.buttonBg,
                               borderColor: theme.border,
                               borderWidth: theme.borderWidth,
                             },
@@ -484,7 +484,7 @@ export function SearchOverlay({
                         >
                           <Text
                             style={{
-                              color: theme.textPrimary,
+                              color: theme.buttonText,
                               fontSize: theme.bodySize,
                               fontWeight: "700",
                             }}
@@ -528,7 +528,7 @@ export function SearchOverlay({
                       style={[
                         styles.fullscreenBadge,
                         {
-                          backgroundColor: theme.surface,
+                          backgroundColor: theme.buttonBg,
                           borderColor: theme.border,
                           borderWidth: theme.borderWidth,
                         },
@@ -538,7 +538,7 @@ export function SearchOverlay({
                         style={[
                           styles.fullscreenBadgeText,
                           {
-                            color: theme.textPrimary,
+                            color: theme.buttonText,
                             fontSize: theme.bodySize,
                           },
                         ]}
@@ -589,7 +589,7 @@ export function SearchOverlay({
                         {
                           backgroundColor: saved
                             ? theme.statusOn
-                            : theme.background,
+                            : theme.buttonBg,
                           borderColor: theme.border,
                           borderWidth: theme.borderWidth,
                         },
@@ -601,7 +601,7 @@ export function SearchOverlay({
                           {
                             color: saved
                               ? theme.statusOnText
-                              : theme.textPrimary,
+                              : theme.buttonText,
                             fontSize: theme.bodySize,
                           },
                         ]}

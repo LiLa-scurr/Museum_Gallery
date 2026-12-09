@@ -15,6 +15,7 @@ import { ArtworkSlide } from "../components/ArtworkSlide";
 import { FullscreenModal } from "../components/FullscreenModal";
 import { MenuOverlay } from "../components/MenuOverlay";
 import { SearchOverlay } from "../components/SearchOverlay";
+import { hydrateLoadedUris } from "../db/imageCache";
 import { useArtworks } from "../hooks/useArtworks";
 import { useFavorites } from "../hooks/useFavorites";
 import { useSettings } from "../hooks/useSettings";
@@ -25,24 +26,27 @@ export default function HomeScreen() {
     useArtworks(10);
   const { favorites, isFavorite, getSavedImageUri, toggleFavorite } =
     useFavorites();
-  const {
-    highContrast,
-    dataSaver,
-    setHighContrast,
-    setDataSaver,
-  } = useSettings();
+  const { highContrast, dataSaver, setHighContrast, setDataSaver } =
+    useSettings();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [fullscreenArtwork, setFullscreenArtwork] = useState<Artwork | null>(
     null
   );
+  const [cacheSyncVersion, setCacheSyncVersion] = useState(0);
   const [listHeight, setListHeight] = useState<number>(520);
 
   const [scrollOffset, setScrollOffset] = useState<number>(0);
   const [contentHeight, setContentHeight] = useState<number>(1);
 
   const theme = getTheme(highContrast);
+
+  const handleCloseFullscreen = async () => {
+    setFullscreenArtwork(null);
+    await hydrateLoadedUris(true);
+    setCacheSyncVersion((v) => v + 1);
+  };
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     setScrollOffset(e.nativeEvent.contentOffset.y);
@@ -62,7 +66,9 @@ export default function HomeScreen() {
     : null;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+    >
       <View style={styles.topBar}>
         <Pressable
           onPress={() => setMenuOpen(true)}
@@ -73,14 +79,14 @@ export default function HomeScreen() {
             {
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
-              backgroundColor: theme.surface,
+              backgroundColor: theme.buttonBg,
             },
           ]}
         >
           <Text
             style={[
               styles.actionButtonText,
-              { color: theme.textPrimary, fontSize: theme.titleSize },
+              { color: theme.buttonText, fontSize: theme.titleSize },
             ]}
           >
             MENU
@@ -115,7 +121,7 @@ export default function HomeScreen() {
               style={[
                 styles.smallRetryButton,
                 {
-                  backgroundColor: theme.background,
+                  backgroundColor: theme.buttonBg,
                   borderColor: theme.border,
                   borderWidth: theme.borderWidth,
                 },
@@ -123,7 +129,7 @@ export default function HomeScreen() {
             >
               <Text
                 style={{
-                  color: theme.textPrimary,
+                  color: theme.buttonText,
                   fontWeight: "700",
                   fontSize: theme.bodySize,
                 }}
@@ -163,13 +169,13 @@ export default function HomeScreen() {
             style={[
               styles.retryButton,
               {
-                backgroundColor: theme.accent,
+                backgroundColor: theme.buttonBg,
                 borderColor: theme.border,
                 borderWidth: theme.borderWidth,
               },
             ]}
           >
-            <Text style={{ color: theme.accentText, fontWeight: "700" }}>
+            <Text style={{ color: theme.buttonText, fontWeight: "700" }}>
               Try Again
             </Text>
           </Pressable>
@@ -189,7 +195,7 @@ export default function HomeScreen() {
             snapToAlignment="start"
             decelerationRate="fast"
             disableIntervalMomentum
-            showsVerticalScrollIndicator={true}
+            showsVerticalScrollIndicator={false}
             scrollEventThrottle={16}
             onScroll={handleScroll}
             onContentSizeChange={(_, h) => setContentHeight(Math.max(1, h))}
@@ -200,6 +206,7 @@ export default function HomeScreen() {
                 isSaved={isFavorite(item.id)}
                 savedImageUri={getSavedImageUri(item.id)}
                 dataSaver={dataSaver}
+                cacheSyncVersion={cacheSyncVersion}
                 theme={theme}
                 slideHeight={listHeight}
                 onToggleSave={toggleFavorite}
@@ -213,7 +220,7 @@ export default function HomeScreen() {
                 style={[
                   styles.reloadFooter,
                   {
-                    backgroundColor: theme.surface,
+                    backgroundColor: theme.buttonBg,
                     borderColor: theme.border,
                     borderWidth: theme.borderWidth,
                   },
@@ -221,7 +228,7 @@ export default function HomeScreen() {
               >
                 <Text
                   style={{
-                    color: theme.textPrimary,
+                    color: theme.buttonText,
                     fontWeight: "700",
                     fontSize: theme.bodySize,
                   }}
@@ -239,7 +246,7 @@ export default function HomeScreen() {
                 styles.scrollbarTrack,
                 {
                   height: listHeight,
-                  backgroundColor: theme.border,
+                  backgroundColor: theme.scroll,
                 },
               ]}
             >
@@ -249,7 +256,7 @@ export default function HomeScreen() {
                   {
                     height: thumbHeight,
                     transform: [{ translateY: thumbTop }],
-                    backgroundColor: theme.accent,
+                    backgroundColor: theme.bar,
                   },
                 ]}
               />
@@ -268,14 +275,14 @@ export default function HomeScreen() {
             {
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
-              backgroundColor: theme.surface,
+              backgroundColor: theme.buttonBg,
             },
           ]}
         >
           <Text
             style={[
               styles.actionButtonText,
-              { color: theme.textPrimary, fontSize: theme.titleSize },
+              { color: theme.buttonText, fontSize: theme.titleSize },
             ]}
           >
             SEARCH
@@ -310,7 +317,7 @@ export default function HomeScreen() {
         savedImageUri={fullscreenSavedUri}
         dataSaver={dataSaver}
         theme={theme}
-        onClose={() => setFullscreenArtwork(null)}
+        onClose={handleCloseFullscreen}
       />
     </SafeAreaView>
   );
@@ -374,7 +381,7 @@ const styles = StyleSheet.create({
     top: 0,
     width: 6,
     borderRadius: 3,
-    opacity: 0.35,
+    opacity: 1,
   },
   scrollbarThumb: {
     width: 6,

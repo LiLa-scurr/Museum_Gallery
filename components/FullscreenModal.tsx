@@ -17,6 +17,10 @@ import {
     getArtworkDetail,
 } from "../api/museum";
 import {
+    getCachedArtworkDetail,
+    saveArtworkDetailToCache,
+} from "../db/artworkDetails";
+import {
     hydrateLoadedUris,
     isImageUriLoaded,
     markImageUriLoaded,
@@ -31,6 +35,20 @@ interface FullscreenModalProps {
   onClose: () => void;
 }
 
+function hasDetailFields(d: ArtworkDetail | null): boolean {
+  if (!d) return false;
+  return Boolean(
+    d.creationDate ||
+      d.technique ||
+      d.measurements ||
+      d.department ||
+      d.culture ||
+      d.collection ||
+      d.creditline ||
+      d.description
+  );
+}
+
 export function FullscreenModal({
   artwork,
   savedImageUri = null,
@@ -42,6 +60,9 @@ export function FullscreenModal({
 
   const [detail, setDetail] = useState<ArtworkDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailRetryToken, setDetailRetryToken] = useState<number>(0);
+
   const [isZooming, setIsZooming] = useState<boolean>(false);
   const [loadedManually, setLoadedManually] = useState<boolean>(false);
   const [imageFailed, setImageFailed] = useState<boolean>(false);
@@ -58,12 +79,17 @@ export function FullscreenModal({
   const [contentHeight, setContentHeight] = useState<number>(1);
 
   useEffect(() => {
+    setDetailRetryToken(0);
+  }, [artwork]);
+
+  useEffect(() => {
     let active = true;
     setScrollOffset(0);
     setIsZooming(false);
     setLoadedManually(false);
     setImageFailed(false);
     setRetryToken(0);
+    setDetailError(null);
 
     if (!artwork) {
       setDetail(null);
@@ -86,7 +112,7 @@ export function FullscreenModal({
       });
     });
 
-    setDetail({
+    const fallbackDetail: ArtworkDetail = {
       uri: initialUri,
       aspectRatio: 1,
       title: artwork.title,
@@ -99,32 +125,74 @@ export function FullscreenModal({
       collection: null,
       creditline: null,
       description: null,
-    });
+    };
+
+    setDetail(fallbackDetail);
     setLoadingDetail(true);
 
-    getArtworkDetail(artwork.id)
-      .then((full) => {
+    async function loadDetailWithOfflineCache() {
+      let cached: ArtworkDetail | null = null;
+
+      try {
+        cached = await getCachedArtworkDetail(artwork!.id);
         if (!active) return;
-        const resolvedUri = savedImageUri ?? full.uri ?? artwork.imageUrl ?? null;
-        setDetail({
+
+        if (cached) {
+          const cachedUri =
+            savedImageUri ?? cached.uri ?? artwork!.imageUrl ?? null;
+          setDetail({
+            ...cached,
+            uri: cachedUri,
+          });
+          if (Boolean(savedImageUri) || isImageUriLoaded(cachedUri)) {
+            setAlreadyLoaded(true);
+          }
+        }
+      } catch {
+        // Cache-Lesefehler ignorieren und regulär weiterladen
+      }
+
+      try {
+        const full = await getArtworkDetail(artwork!.id);
+        if (!active) return;
+
+        const resolvedUri =
+          savedImageUri ?? full.uri ?? artwork!.imageUrl ?? null;
+        const resolvedDetail: ArtworkDetail = {
           ...full,
           uri: resolvedUri,
-        });
+        };
+
+        setDetail(resolvedDetail);
+        setDetailError(null);
+
         if (Boolean(savedImageUri) || isImageUriLoaded(resolvedUri)) {
           setAlreadyLoaded(true);
         }
-      })
-      .catch(() => {
-        // Offline oder Fehler: Basisdaten bleiben erhalten
-      })
-      .finally(() => {
+
+        await saveArtworkDetailToCache(artwork!.id, {
+          ...full,
+          uri: full.uri ?? artwork!.imageUrl ?? null,
+        });
+      } catch {
+        if (!active) return;
+        const hasCachedDetails = hasDetailFields(cached);
+        setDetailError(
+          hasCachedDetails
+            ? "Offline mode: showing locally saved details."
+            : "Offline or server unreachable — additional details unavailable."
+        );
+      } finally {
         if (active) setLoadingDetail(false);
-      });
+      }
+    }
+
+    loadDetailWithOfflineCache();
 
     return () => {
       active = false;
     };
-  }, [artwork, savedImageUri]);
+  }, [artwork, savedImageUri, detailRetryToken]);
 
   useEffect(() => {
     if (Boolean(savedImageUri) || isImageUriLoaded(imageUri)) {
@@ -145,10 +213,22 @@ export function FullscreenModal({
     }
   };
 
+  const handleTapToLoad = async () => {
+    setLoadedManually(true);
+    if (imageUri) {
+      await markImageUriLoaded(imageUri);
+    }
+  };
+
   const handleRetry = () => {
     setImageFailed(false);
     setLoadedManually(true);
     setRetryToken((n) => n + 1);
+  };
+
+  const handleRetryDetail = () => {
+    setDetailError(null);
+    setDetailRetryToken((n) => n + 1);
   };
 
   const ratio =
@@ -258,13 +338,13 @@ export function FullscreenModal({
                 </Text>
                 {imageUri ? (
                   <Pressable
-                    onPress={() => setLoadedManually(true)}
+                    onPress={handleTapToLoad}
                     accessibilityRole="button"
                     accessibilityLabel="Tap to load image"
                     style={[
                       styles.tapToLoadButton,
                       {
-                        backgroundColor: theme.background,
+                        backgroundColor: theme.buttonBg,
                         borderColor: theme.border,
                         borderWidth: theme.borderWidth,
                       },
@@ -272,7 +352,7 @@ export function FullscreenModal({
                   >
                     <Text
                       style={{
-                        color: theme.textPrimary,
+                        color: theme.buttonText,
                         fontSize: theme.bodySize,
                         fontWeight: "700",
                       }}
@@ -315,7 +395,7 @@ export function FullscreenModal({
                   style={[
                     styles.tapToLoadButton,
                     {
-                      backgroundColor: theme.background,
+                      backgroundColor: theme.buttonBg,
                       borderColor: theme.border,
                       borderWidth: theme.borderWidth,
                     },
@@ -323,7 +403,7 @@ export function FullscreenModal({
                 >
                   <Text
                     style={{
-                      color: theme.textPrimary,
+                      color: theme.buttonText,
                       fontSize: theme.bodySize,
                       fontWeight: "700",
                     }}
@@ -441,7 +521,7 @@ export function FullscreenModal({
             style={[
               styles.exitButton,
               {
-                backgroundColor: theme.surface,
+                backgroundColor: theme.buttonBg,
                 borderColor: theme.border,
                 borderWidth: theme.borderWidth,
                 opacity: isZooming ? 0.25 : 1,
@@ -451,7 +531,7 @@ export function FullscreenModal({
             <Text
               style={[
                 styles.exitText,
-                { color: theme.textPrimary, fontSize: theme.titleSize },
+                { color: theme.buttonText, fontSize: theme.titleSize },
               ]}
             >
               Exit Fullscreen
@@ -484,6 +564,53 @@ export function FullscreenModal({
           visibleFacts.length === 0 &&
           !detail?.description ? (
             <ActivityIndicator size="small" color={theme.textSecondary} />
+          ) : null}
+
+          {detailError && !loadingDetail ? (
+            <View
+              style={[
+                styles.noticeCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  borderWidth: theme.borderWidth,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.noticeText,
+                  { color: theme.textSecondary, fontSize: theme.bodySize },
+                ]}
+              >
+                {detailError}
+              </Text>
+              {visibleFacts.length === 0 && !detail?.description ? (
+                <Pressable
+                  onPress={handleRetryDetail}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry loading artwork details"
+                  style={[
+                    styles.tapToLoadButton,
+                    {
+                      backgroundColor: theme.buttonBg,
+                      borderColor: theme.border,
+                      borderWidth: theme.borderWidth,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.buttonBg,
+                      fontSize: theme.bodySize,
+                      fontWeight: "700",
+                    }}
+                  >
+                    Retry
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
 
           {visibleFacts.length > 0 ? (
@@ -647,6 +774,17 @@ const styles = StyleSheet.create({
   artist: {
     fontWeight: "500",
     textAlign: "center",
+  },
+  noticeCard: {
+    width: "100%",
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+    alignItems: "center",
+  },
+  noticeText: {
+    textAlign: "center",
+    fontWeight: "500",
   },
   factsCard: {
     width: "100%",

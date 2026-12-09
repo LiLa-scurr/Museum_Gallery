@@ -112,7 +112,7 @@ export function MenuOverlay({
                   style={[
                     styles.closeButton,
                     {
-                      backgroundColor: theme.surface,
+                      backgroundColor: theme.buttonBg,
                       borderColor: theme.border,
                       borderWidth: theme.borderWidth,
                     },
@@ -121,7 +121,7 @@ export function MenuOverlay({
                   <Text
                     style={[
                       styles.buttonText,
-                      { color: theme.textPrimary, fontSize: theme.titleSize },
+                      { color: theme.buttonText, fontSize: theme.titleSize },
                     ]}
                   >
                     Close
@@ -226,7 +226,7 @@ export function MenuOverlay({
                       {
                         backgroundColor: dataSaver
                           ? theme.statusOn
-                          : theme.surface,
+                          : theme.buttonBg,
                         borderColor: theme.border,
                         borderWidth: theme.borderWidth,
                       },
@@ -238,7 +238,7 @@ export function MenuOverlay({
                         {
                           color: dataSaver
                             ? theme.statusOnText
-                            : theme.textPrimary,
+                            : theme.buttonText,
                           fontSize: theme.bodySize,
                         },
                       ]}
@@ -331,7 +331,7 @@ export function MenuOverlay({
                           style={[
                             styles.tapToLoadButton,
                             {
-                              backgroundColor: theme.surface,
+                              backgroundColor: theme.buttonBg,
                               borderColor: theme.border,
                               borderWidth: theme.borderWidth,
                             },
@@ -339,7 +339,7 @@ export function MenuOverlay({
                         >
                           <Text
                             style={{
-                              color: theme.textPrimary,
+                              color: theme.buttonText,
                               fontSize: theme.bodySize,
                               fontWeight: "700",
                             }}
@@ -368,7 +368,7 @@ export function MenuOverlay({
                         style={[
                           styles.tapToLoadButton,
                           {
-                            backgroundColor: theme.surface,
+                            backgroundColor: theme.buttonBg,
                             borderColor: theme.border,
                             borderWidth: theme.borderWidth,
                           },
@@ -376,7 +376,7 @@ export function MenuOverlay({
                       >
                         <Text
                           style={{
-                            color: theme.textPrimary,
+                            color: theme.buttonText,
                             fontSize: theme.bodySize,
                             fontWeight: "700",
                           }}
@@ -417,7 +417,7 @@ export function MenuOverlay({
                     style={[
                       styles.fullscreenBadge,
                       {
-                        backgroundColor: theme.surface,
+                        backgroundColor: theme.buttonBg,
                         borderColor: theme.border,
                         borderWidth: theme.borderWidth,
                       },
@@ -427,7 +427,7 @@ export function MenuOverlay({
                       style={[
                         styles.fullscreenBadgeText,
                         {
-                          color: theme.textPrimary,
+                          color: theme.buttonText,
                           fontSize: theme.bodySize,
                         },
                       ]}

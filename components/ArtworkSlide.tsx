@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Artwork } from "../api/museum";
 import {
     hydrateLoadedUris,
     isImageUriLoaded,
     markImageUriLoaded,
+    subscribeImageCache,
 } from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
 
@@ -13,6 +14,7 @@ interface ArtworkSlideProps {
   isSaved: boolean;
   savedImageUri?: string | null;
   dataSaver: boolean;
+  cacheSyncVersion?: number;
   theme: AppTheme;
   slideHeight: number;
   onToggleSave: (artwork: Artwork) => void;
@@ -24,6 +26,7 @@ export function ArtworkSlide({
   isSaved,
   savedImageUri,
   dataSaver,
+  cacheSyncVersion = 0,
   theme,
   slideHeight,
   onToggleSave,
@@ -40,6 +43,17 @@ export function ArtworkSlide({
   );
   const [retryToken, setRetryToken] = useState(0);
 
+  const syncLoadedState = useCallback(async () => {
+    if (savedImageUri || isImageUriLoaded(effectiveUri)) {
+      setAlreadyLoaded(true);
+      return;
+    }
+    await hydrateLoadedUris(true);
+    if (savedImageUri || isImageUriLoaded(effectiveUri)) {
+      setAlreadyLoaded(true);
+    }
+  }, [effectiveUri, savedImageUri]);
+
   useEffect(() => {
     let active = true;
     setLoadedManually(false);
@@ -48,20 +62,32 @@ export function ArtworkSlide({
 
     if (savedImageUri || isImageUriLoaded(effectiveUri)) {
       setAlreadyLoaded(true);
-      return;
+    } else {
+      setAlreadyLoaded(false);
     }
 
-    setAlreadyLoaded(false);
     hydrateLoadedUris().then(() => {
       if (active && (savedImageUri || isImageUriLoaded(effectiveUri))) {
         setAlreadyLoaded(true);
       }
     });
 
+    const unsubscribe = subscribeImageCache(() => {
+      if (!active) return;
+      if (savedImageUri || isImageUriLoaded(effectiveUri)) {
+        setAlreadyLoaded(true);
+      }
+    });
+
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [artwork.id, effectiveUri, savedImageUri]);
+
+  useEffect(() => {
+    syncLoadedState();
+  }, [cacheSyncVersion, syncLoadedState]);
 
   const shouldBlockForDataSaver =
     dataSaver && !alreadyLoaded && !loadedManually;
@@ -110,7 +136,7 @@ export function ArtworkSlide({
                 style={[
                   styles.actionButton,
                   {
-                    backgroundColor: theme.background,
+                    backgroundColor: theme.buttonBg,
                     borderColor: theme.border,
                     borderWidth: theme.borderWidth,
                   },
@@ -119,7 +145,7 @@ export function ArtworkSlide({
                 <Text
                   style={[
                     styles.actionButtonText,
-                    { color: theme.textPrimary, fontSize: theme.bodySize },
+                    { color: theme.buttonText, fontSize: theme.bodySize },
                   ]}
                 >
                   Tap to load image
@@ -144,7 +170,7 @@ export function ArtworkSlide({
               style={[
                 styles.actionButton,
                 {
-                  backgroundColor: theme.background,
+                  backgroundColor: theme.buttonBg,
                   borderColor: theme.border,
                   borderWidth: theme.borderWidth,
                 },
@@ -153,7 +179,7 @@ export function ArtworkSlide({
               <Text
                 style={[
                   styles.actionButtonText,
-                  { color: theme.textPrimary, fontSize: theme.bodySize },
+                  { color: theme.buttonText, fontSize: theme.bodySize },
                 ]}
               >
                 Retry
@@ -190,7 +216,7 @@ export function ArtworkSlide({
           style={[
             styles.fullscreenButton,
             {
-              backgroundColor: theme.surface,
+              backgroundColor: theme.buttonBg,
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
             },
@@ -199,7 +225,7 @@ export function ArtworkSlide({
           <Text
             style={[
               styles.fullscreenText,
-              { color: theme.textPrimary, fontSize: theme.bodySize },
+              { color: theme.buttonText, fontSize: theme.bodySize },
             ]}
           >
             Fullscreen
@@ -238,7 +264,7 @@ export function ArtworkSlide({
           style={[
             styles.saveButton,
             {
-              backgroundColor: isSaved ? theme.statusOn : theme.surface,
+              backgroundColor: isSaved ? theme.statusOn : theme.buttonBg,
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
             },
@@ -248,7 +274,7 @@ export function ArtworkSlide({
             style={[
               styles.saveText,
               {
-                color: isSaved ? theme.statusOnText : theme.textPrimary,
+                color: isSaved ? theme.statusOnText : theme.buttonText,
                 fontSize: theme.bodySize,
               },
             ]}
