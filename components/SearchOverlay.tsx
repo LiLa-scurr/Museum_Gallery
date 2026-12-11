@@ -26,6 +26,7 @@ import {
 } from "./accessibility";
 import { OverlayHeader, useOverlayTopPadding } from "./OverlayHeader";
 import { FullscreenModal } from "./FullscreenModal";
+import { ScrollBar, useScrollBar } from "./ScrollBar";
 
 interface SearchOverlayProps {
   visible: boolean;
@@ -52,6 +53,7 @@ export function SearchOverlay({
   // Large font (Raili): put the button under the title so both get the full width
   const largeText = fontScale >= 1.35;
   const topPadding = useOverlayTopPadding();
+  const scrollBar = useScrollBar();
 
   const {
     query,
@@ -64,6 +66,13 @@ export function SearchOverlay({
     error,
     canLoadMore,
   } = search;
+
+  // New search or screen opened again: the list starts at the top
+  const resetScrollBar = scrollBar.reset;
+  useEffect(() => {
+    resetScrollBar();
+  }, [visible, loading, resetScrollBar]);
+
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
 
   const [manuallyLoadedIds, setManuallyLoadedIds] = useState<
@@ -317,69 +326,113 @@ export function SearchOverlay({
             </Text>
           </View>
         ) : (
-          <FlatList
-            data={results}
-            extraData={{
-              dataSaver,
-              manuallyLoadedIds,
-              failedImageIds,
-              cacheTick,
-            }}
-            keyExtractor={(item) => String(item.id)}
-            contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
-            ListEmptyComponent={renderEmptyComponent()}
-            ListFooterComponent={renderFooterComponent()}
-            renderItem={({ item }) => {
-              const saved = isFavorite ? isFavorite(item.id) : false;
-              const savedUri = getSavedImageUri?.(item.id) ?? null;
-              const effectiveUri = savedUri ?? item.imageUrl;
+          <View style={styles.listArea} onLayout={scrollBar.onLayout}>
+            <FlatList
+              showsVerticalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScroll={scrollBar.onScroll}
+              onContentSizeChange={scrollBar.onContentSizeChange}
+              data={results}
+              extraData={{
+                dataSaver,
+                manuallyLoadedIds,
+                failedImageIds,
+                cacheTick,
+              }}
+              keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={styles.listContent}
+              ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+              ListEmptyComponent={renderEmptyComponent()}
+              ListFooterComponent={renderFooterComponent()}
+              renderItem={({ item }) => {
+                const saved = isFavorite ? isFavorite(item.id) : false;
+                const savedUri = getSavedImageUri?.(item.id) ?? null;
+                const effectiveUri = savedUri ?? item.imageUrl;
 
-              const alreadyKnown =
-                Boolean(savedUri) || isImageUriLoaded(effectiveUri);
-              const isLoadedManually = Boolean(manuallyLoadedIds[item.id]);
-              const hasFailed = Boolean(failedImageIds[item.id]);
-              const shouldHideForDataSaver =
-                dataSaver && !alreadyKnown && !isLoadedManually;
+                const alreadyKnown =
+                  Boolean(savedUri) || isImageUriLoaded(effectiveUri);
+                const isLoadedManually = Boolean(manuallyLoadedIds[item.id]);
+                const hasFailed = Boolean(failedImageIds[item.id]);
+                const shouldHideForDataSaver =
+                  dataSaver && !alreadyKnown && !isLoadedManually;
 
-              return (
-                <View
-                  style={[
-                    styles.resultCard,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                      borderWidth: theme.borderWidth,
-                    },
-                  ]}
-                >
+                return (
                   <View
                     style={[
-                      styles.imageBox,
+                      styles.resultCard,
                       {
-                        width: cardImageWidth,
-                        height: cardImageHeight,
-                        backgroundColor: theme.background,
+                        backgroundColor: theme.surface,
+                        borderColor: theme.border,
+                        borderWidth: theme.borderWidth,
                       },
                     ]}
                   >
-                    {shouldHideForDataSaver ? (
-                      <View style={styles.imageStateBox}>
-                        <Text
-                          maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
-                          style={{
-                            color: theme.textSecondary,
-                            fontSize: theme.bodySize,
-                            fontWeight: "700",
-                          }}
-                        >
-                          Image hidden (Data Saver)
-                        </Text>
-                        {effectiveUri ? (
+                    <View
+                      style={[
+                        styles.imageBox,
+                        {
+                          width: cardImageWidth,
+                          height: cardImageHeight,
+                          backgroundColor: theme.background,
+                        },
+                      ]}
+                    >
+                      {shouldHideForDataSaver ? (
+                        <View style={styles.imageStateBox}>
+                          <Text
+                            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
+                            style={{
+                              color: theme.textSecondary,
+                              fontSize: theme.bodySize,
+                              fontWeight: "700",
+                            }}
+                          >
+                            Image hidden (Data Saver)
+                          </Text>
+                          {effectiveUri ? (
+                            <Pressable
+                              onPress={() => handleManualLoadImage(item.id)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Tap to load image for ${item.title}`}
+                              style={[
+                                styles.smallActionButton,
+                                {
+                                  backgroundColor: theme.buttonBg,
+                                  borderColor: theme.border,
+                                  borderWidth: theme.borderWidth,
+                                },
+                              ]}
+                            >
+                              <Text
+                                maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
+                                style={{
+                                  color: theme.buttonText,
+                                  fontSize: theme.bodySize,
+                                  fontWeight: "700",
+                                }}
+                              >
+                                Tap to load image
+                              </Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      ) : hasFailed ? (
+                        <View style={styles.imageStateBox}>
+                          <Text
+                            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
+                            style={{
+                              color: theme.textPrimary,
+                              fontSize: theme.bodySize,
+                              fontWeight: "700",
+                              textAlign: "center",
+                            }}
+                          >
+                            Image server unreachable or timed out.
+                          </Text>
                           <Pressable
                             onPress={() => handleManualLoadImage(item.id)}
                             accessibilityRole="button"
-                            accessibilityLabel={`Tap to load image for ${item.title}`}
+                            accessibilityLabel={`Retry image for ${item.title}`}
                             style={[
                               styles.smallActionButton,
                               {
@@ -397,175 +450,143 @@ export function SearchOverlay({
                                 fontWeight: "700",
                               }}
                             >
-                              Tap to load image
+                              Retry
                             </Text>
                           </Pressable>
-                        ) : null}
-                      </View>
-                    ) : hasFailed ? (
-                      <View style={styles.imageStateBox}>
+                        </View>
+                      ) : effectiveUri ? (
+                        <Image
+                          source={{ uri: effectiveUri }}
+                          style={{
+                            width: cardImageWidth,
+                            height: cardImageHeight,
+                          }}
+                          resizeMode="cover"
+                          accessible
+                          accessibilityRole="image"
+                          accessibilityLabel={`Artwork: ${artworkLabel(item.title, item.creator)}`}
+                          onLoad={() => handleImageLoaded(item.id, effectiveUri)}
+                          onError={() =>
+                            setFailedImageIds((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }))
+                          }
+                        />
+                      ) : (
                         <Text
                           maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                           style={{
-                            color: theme.textPrimary,
+                            color: theme.textSecondary,
                             fontSize: theme.bodySize,
                             fontWeight: "700",
-                            textAlign: "center",
                           }}
                         >
-                          Image server unreachable or timed out.
+                          No Image
                         </Text>
-                        <Pressable
-                          onPress={() => handleManualLoadImage(item.id)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Retry image for ${item.title}`}
+                      )}
+
+                      <Pressable
+                        onPress={() => setSelectedArtwork(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${item.title} in fullscreen`}
+                        style={[
+                          styles.fullscreenBadge,
+                          {
+                            backgroundColor: theme.buttonBg,
+                            borderColor: theme.border,
+                            borderWidth: theme.borderWidth,
+                          },
+                        ]}
+                      >
+                        <Text
+                          maxFontSizeMultiplier={MAX_FONT_SCALE_BADGE}
                           style={[
-                            styles.smallActionButton,
+                            styles.fullscreenBadgeText,
                             {
-                              backgroundColor: theme.buttonBg,
-                              borderColor: theme.border,
-                              borderWidth: theme.borderWidth,
-                            },
-                          ]}
-                        >
-                          <Text
-                            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
-                            style={{
                               color: theme.buttonText,
                               fontSize: theme.bodySize,
-                              fontWeight: "700",
-                            }}
-                          >
-                            Retry
-                          </Text>
-                        </Pressable>
-                      </View>
-                    ) : effectiveUri ? (
-                      <Image
-                        source={{ uri: effectiveUri }}
-                        style={{
-                          width: cardImageWidth,
-                          height: cardImageHeight,
-                        }}
-                        resizeMode="cover"
-                        accessible
-                        accessibilityRole="image"
-                        accessibilityLabel={`Artwork: ${artworkLabel(item.title, item.creator)}`}
-                        onLoad={() => handleImageLoaded(item.id, effectiveUri)}
-                        onError={() =>
-                          setFailedImageIds((prev) => ({
-                            ...prev,
-                            [item.id]: true,
-                          }))
-                        }
-                      />
-                    ) : (
-                      <Text
-                        maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
-                        style={{
-                          color: theme.textSecondary,
-                          fontSize: theme.bodySize,
-                          fontWeight: "700",
-                        }}
-                      >
-                        No Image
-                      </Text>
-                    )}
+                            },
+                          ]}
+                        >
+                          Fullscreen
+                        </Text>
+                      </Pressable>
+                    </View>
 
-                    <Pressable
-                      onPress={() => setSelectedArtwork(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open ${item.title} in fullscreen`}
-                      style={[
-                        styles.fullscreenBadge,
-                        {
-                          backgroundColor: theme.buttonBg,
-                          borderColor: theme.border,
-                          borderWidth: theme.borderWidth,
-                        },
-                      ]}
-                    >
-                      <Text
-                        maxFontSizeMultiplier={MAX_FONT_SCALE_BADGE}
-                        style={[
-                          styles.fullscreenBadgeText,
-                          {
-                            color: theme.buttonText,
-                            fontSize: theme.bodySize,
-                          },
-                        ]}
-                      >
-                        Fullscreen
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={[styles.metaRow, largeText && styles.metaColumn]}>
-                    <View style={[styles.cardMetaText, largeText && styles.metaFullWidth]}>
-                      <Text
-                        style={[
-                          styles.resultTitle,
-                          {
-                            color: theme.textPrimary,
-                            fontSize: theme.titleSize,
-                          },
-                        ]}
-                      >
-                        {item.title}
-                      </Text>
-                      {item.creator ? (
+                    <View style={[styles.metaRow, largeText && styles.metaColumn]}>
+                      <View style={[styles.cardMetaText, largeText && styles.metaFullWidth]}>
                         <Text
                           style={[
-                            styles.resultCreator,
+                            styles.resultTitle,
                             {
-                              color: theme.textSecondary,
+                              color: theme.textPrimary,
+                              fontSize: theme.titleSize,
+                            },
+                          ]}
+                        >
+                          {item.title}
+                        </Text>
+                        {item.creator ? (
+                          <Text
+                            style={[
+                              styles.resultCreator,
+                              {
+                                color: theme.textSecondary,
+                                fontSize: theme.bodySize,
+                              },
+                            ]}
+                          >
+                            {item.creator}
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      <Pressable
+                        onPress={() => onToggleFavorite?.(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          saved
+                            ? `Remove ${item.title} from favorites`
+                            : `Save ${item.title} to favorites`
+                        }
+                        style={[
+                          styles.saveButton,
+                          {
+                            backgroundColor: saved
+                              ? theme.statusOn
+                              : theme.buttonBg,
+                            borderColor: theme.border,
+                            borderWidth: theme.borderWidth,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.saveButtonText,
+                            {
+                              color: saved
+                                ? theme.statusOnText
+                                : theme.buttonText,
                               fontSize: theme.bodySize,
                             },
                           ]}
                         >
-                          {item.creator}
+                          {saved ? "SAVED" : "SAVE"}
                         </Text>
-                      ) : null}
+                      </Pressable>
                     </View>
-
-                    <Pressable
-                      onPress={() => onToggleFavorite?.(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        saved
-                          ? `Remove ${item.title} from favorites`
-                          : `Save ${item.title} to favorites`
-                      }
-                      style={[
-                        styles.saveButton,
-                        {
-                          backgroundColor: saved
-                            ? theme.statusOn
-                            : theme.buttonBg,
-                          borderColor: theme.border,
-                          borderWidth: theme.borderWidth,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.saveButtonText,
-                          {
-                            color: saved
-                              ? theme.statusOnText
-                              : theme.buttonText,
-                            fontSize: theme.bodySize,
-                          },
-                        ]}
-                      >
-                        {saved ? "SAVED" : "SAVE"}
-                      </Text>
-                    </Pressable>
                   </View>
-                </View>
-              );
-            }}
-          />
+                );
+              }}
+            />
+            <ScrollBar
+              theme={theme}
+              viewHeight={scrollBar.viewHeight}
+              contentHeight={scrollBar.contentHeight}
+              offset={scrollBar.offset}
+            />
+          </View>
         )}
 
         <FullscreenModal
@@ -583,6 +604,10 @@ export function SearchOverlay({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  listArea: {
+    flex: 1,
+    position: "relative",
   },
   header: {
     paddingHorizontal: 16,
