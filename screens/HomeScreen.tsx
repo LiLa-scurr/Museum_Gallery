@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ActivityIndicator,
+    Alert,
     FlatList,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
@@ -18,19 +19,26 @@ import { SearchOverlay } from "../components/SearchOverlay";
 import { hydrateLoadedUris } from "../db/imageCache";
 import { useArtworks } from "../hooks/useArtworks";
 import { useFavorites } from "../hooks/useFavorites";
+import { useSearch } from "../hooks/useSearch";
 import { useSettings } from "../hooks/useSettings";
 import { getTheme } from "../theme/colors";
 
 export default function HomeScreen() {
   const { artworks, loading, error, serverError, isOfflineCache, reload } =
     useArtworks(10);
-  const { favorites, isFavorite, getSavedImageUri, toggleFavorite } =
-    useFavorites();
+  const {
+    favorites,
+    isFavorite,
+    getSavedImageUri,
+    toggleFavorite,
+    saveError,
+    clearSaveError,
+  } = useFavorites();
   const { highContrast, dataSaver, setHighContrast, setDataSaver } =
     useSettings();
+  const search = useSearch();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [fullscreenArtwork, setFullscreenArtwork] = useState<Artwork | null>(
     null
   );
@@ -41,6 +49,17 @@ export default function HomeScreen() {
   const [contentHeight, setContentHeight] = useState<number>(1);
 
   const theme = getTheme(highContrast);
+
+  // Saving failed: show it, also above the Search and Menu screens (C4)
+  useEffect(() => {
+    if (!saveError) return;
+    Alert.alert(
+      "Not saved",
+      saveError,
+      [{ text: "OK", onPress: clearSaveError }],
+      { cancelable: true, onDismiss: clearSaveError }
+    );
+  }, [saveError, clearSaveError]);
 
   const handleCloseFullscreen = async () => {
     setFullscreenArtwork(null);
@@ -156,6 +175,7 @@ export default function HomeScreen() {
       ) : error ? (
         <View style={styles.centered}>
           <Text
+            accessibilityRole="alert"
             style={[
               styles.statusText,
               { color: theme.statusOff, fontSize: theme.bodySize },
@@ -166,6 +186,7 @@ export default function HomeScreen() {
           <Pressable
             onPress={reload}
             accessibilityRole="button"
+            accessibilityLabel="Try loading artworks again"
             style={[
               styles.retryButton,
               {
@@ -217,6 +238,7 @@ export default function HomeScreen() {
               <Pressable
                 onPress={reload}
                 accessibilityRole="button"
+                accessibilityLabel="Load a new random set of artworks"
                 style={[
                   styles.reloadFooter,
                   {
@@ -267,7 +289,7 @@ export default function HomeScreen() {
 
       <View style={styles.bottomBar}>
         <Pressable
-          onPress={() => setSearchOpen(true)}
+          onPress={search.openSearch}
           accessibilityRole="button"
           accessibilityLabel="Open search"
           style={[
@@ -303,13 +325,14 @@ export default function HomeScreen() {
       />
 
       <SearchOverlay
-        visible={searchOpen}
+        visible={search.searchOpen}
+        search={search}
         theme={theme}
         dataSaver={dataSaver}
         isFavorite={isFavorite}
         getSavedImageUri={getSavedImageUri}
         onToggleFavorite={toggleFavorite}
-        onClose={() => setSearchOpen(false)}
+        onClose={search.closeSearch}
       />
 
       <FullscreenModal

@@ -11,6 +11,25 @@ function buildApiUrl(pathAndQuery: string): string {
   return fullUrl;
 }
 
+// Thrown when the museum server answers with an error status (e.g. 500).
+// A network problem (offline, timeout) throws a normal TypeError instead.
+export class MuseumServerError extends Error {
+  status: number;
+  constructor(status: number) {
+    super("Server answered " + status);
+    this.name = "MuseumServerError";
+    this.status = status;
+  }
+}
+
+async function fetchJson<T>(pathAndQuery: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(buildApiUrl(pathAndQuery), { signal });
+  if (!response.ok) {
+    throw new MuseumServerError(response.status);
+  }
+  return (await response.json()) as T;
+}
+
 type ApiArtwork = {
   id: number;
   title: string;
@@ -22,12 +41,6 @@ type ApiImage = {
   url: string;
   width: string;
   height: string;
-};
-
-type ApiDetail = {
-  id: number;
-  title: string;
-  images: { web?: ApiImage; print?: ApiImage } | null;
 };
 
 export type Artwork = {
@@ -75,12 +88,11 @@ function cleanFact(value?: string | string[] | null): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export async function getArtworkDetail(id: number): Promise<ArtworkDetail> {
-  const response = await fetch(buildApiUrl(String(id)));
-  if (!response.ok) {
-    throw new Error("Server answered " + response.status);
-  }
-  const json: { data: ApiFullDetail } = await response.json();
+export async function getArtworkDetail(
+  id: number,
+  signal?: AbortSignal
+): Promise<ArtworkDetail> {
+  const json = await fetchJson<{ data: ApiFullDetail }>(String(id), signal);
   const d = json.data;
   const web = d.images?.web;
   const height = web ? Number(web.height) : 0;
@@ -105,7 +117,8 @@ export async function getArtworkDetail(id: number): Promise<ArtworkDetail> {
 export async function searchArtworks(
   query: string,
   skip: number,
-  limit: number
+  limit: number,
+  signal?: AbortSignal
 ): Promise<{ total: number; items: Artwork[] }> {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -122,13 +135,10 @@ export async function searchArtworks(
     limit +
     "&fields=id,title,creators,images";
 
-  const response = await fetch(buildApiUrl(pathAndQuery));
-  if (!response.ok) {
-    throw new Error("Server answered " + response.status);
-  }
-
-  const json: { info?: { total?: number }; data?: ApiArtwork[] } =
-    await response.json();
+  const json = await fetchJson<{ info?: { total?: number }; data?: ApiArtwork[] }>(
+    pathAndQuery,
+    signal
+  );
 
   const rawItems = json.data ?? [];
   const items: Artwork[] = rawItems.map((a) => ({
@@ -145,15 +155,13 @@ export async function searchArtworks(
 }
 
 export async function getRandomArtworks(
-  limit = 10
+  limit = 10,
+  signal?: AbortSignal
 ): Promise<{ total: number; items: Artwork[] }> {
-  const probeRes = await fetch(
-    buildApiUrl("?has_image=1&cc0=1&skip=0&limit=1&fields=id")
+  const probeJson = await fetchJson<{ info: { total: number } }>(
+    "?has_image=1&cc0=1&skip=0&limit=1&fields=id",
+    signal
   );
-  if (!probeRes.ok) {
-    throw new Error("Server answered " + probeRes.status);
-  }
-  const probeJson: { info: { total: number } } = await probeRes.json();
   const total = probeJson.info.total ?? 0;
   const maxSkip = Math.max(0, total - limit);
   const randomSkip = Math.floor(Math.random() * (maxSkip + 1));
@@ -166,13 +174,10 @@ export async function getRandomArtworks(
     limit +
     "&fields=id,title,creators,images";
 
-  const response = await fetch(buildApiUrl(pathAndQuery));
-  if (!response.ok) {
-    throw new Error("Server answered " + response.status);
-  }
-
-  const json: { info?: { total?: number }; data?: ApiArtwork[] } =
-    await response.json();
+  const json = await fetchJson<{ info?: { total?: number }; data?: ApiArtwork[] }>(
+    pathAndQuery,
+    signal
+  );
 
   const rawItems = json.data ?? [];
   const items: Artwork[] = rawItems.map((a) => ({
@@ -188,20 +193,6 @@ export async function getRandomArtworks(
   };
 }
 
-export async function getArtworkImage(id: number) {
-  const response = await fetch(buildApiUrl(String(id)));
-  if (!response.ok) {
-    throw new Error("Server answered " + response.status);
-  }
-  const json: { data: ApiDetail } = await response.json();
-  const web = json.data.images?.web;
-  if (!web) return null;
-
-  const height = Number(web.height);
-  const aspectRatio = height > 0 ? Number(web.width) / height : 1;
-
-  return {
-    uri: web.url,
-    aspectRatio,
-  };
-}
+// Shown in the app (C8): where the data comes from and its licence.
+export const DATA_SOURCE_TEXT =
+  "Data and images: Cleveland Museum of Art Open Access (CC0)";

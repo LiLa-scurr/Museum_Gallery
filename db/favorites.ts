@@ -61,31 +61,6 @@ export async function getFavorites(): Promise<SavedArtwork[]> {
   }
 }
 
-// Replaces all saved works with the given list (first item = newest).
-export async function saveFavorites(favorites: SavedArtwork[]): Promise<void> {
-  try {
-    const now = Date.now();
-    db.transaction((tx) => {
-      tx.delete(favoritesTable).run();
-      favorites.forEach((item, index) => {
-        tx.insert(favoritesTable)
-          .values({
-            id: item.id,
-            title: item.title,
-            creator: item.creator,
-            imageUrl: item.imageUrl,
-            localImageUri: item.localImageUri ?? null,
-            savedAt: now - index,
-          })
-          .run();
-      });
-    });
-  } catch (err) {
-    console.error("Failed to save favorites to db:", err);
-    throw err;
-  }
-}
-
 export async function toggleFavorite(artwork: Artwork): Promise<SavedArtwork[]> {
   const existing = db
     .select()
@@ -112,10 +87,4 @@ export async function toggleFavorite(artwork: Artwork): Promise<SavedArtwork[]> 
     .onConflictDoNothing()
     .run();
   return getFavorites();
-}
-
-export async function clearFavorites(): Promise<void> {
-  const current = await getFavorites();
-  await Promise.all(current.map((item) => deleteLocalImage(item.localImageUri)));
-  db.delete(favoritesTable).run();
 }

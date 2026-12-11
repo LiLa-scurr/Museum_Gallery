@@ -49,6 +49,19 @@ expoDb.execSync(`
     uri TEXT PRIMARY KEY NOT NULL,
     loaded_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS last_search (
+    id INTEGER PRIMARY KEY NOT NULL,
+    query TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    is_open INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS last_search_results (
+    position INTEGER PRIMARY KEY NOT NULL,
+    id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    creator TEXT,
+    image_url TEXT
+  );
   INSERT OR IGNORE INTO settings (id, high_contrast, data_saver) VALUES (1, 0, 0);
 `);
 

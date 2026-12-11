@@ -14,6 +14,7 @@ import {
 import {
     type Artwork,
     type ArtworkDetail,
+    DATA_SOURCE_TEXT,
     getArtworkDetail,
 } from "../api/museum";
 import {
@@ -26,6 +27,7 @@ import {
     markImageUriLoaded,
 } from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
+import { artworkLabel, MAX_FONT_SCALE_BADGE } from "./accessibility";
 
 interface FullscreenModalProps {
   artwork: Artwork | null;
@@ -84,6 +86,8 @@ export function FullscreenModal({
 
   useEffect(() => {
     let active = true;
+    // Cancels the detail request when another artwork opens or the view closes (C8)
+    const controller = new AbortController();
     setScrollOffset(0);
     setIsZooming(false);
     setLoadedManually(false);
@@ -153,7 +157,7 @@ export function FullscreenModal({
       }
 
       try {
-        const full = await getArtworkDetail(artwork!.id);
+        const full = await getArtworkDetail(artwork!.id, controller.signal);
         if (!active) return;
 
         const resolvedUri =
@@ -191,6 +195,7 @@ export function FullscreenModal({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [artwork, savedImageUri, detailRetryToken]);
 
@@ -281,7 +286,10 @@ export function FullscreenModal({
   const thumbTop = progress * Math.max(0, scrollHeight - thumbHeight);
 
   return (
-    <View style={[styles.outerFill, { backgroundColor: theme.background }]}>
+    <View
+      style={[styles.outerFill, { backgroundColor: theme.background }]}
+      accessibilityViewIsModal
+    >
       <View
         style={styles.scrollArea}
         onLayout={(e) => {
@@ -481,7 +489,12 @@ export function FullscreenModal({
                     resizeMode="cover"
                     onLoad={handleImageLoad}
                     onError={() => setImageFailed(true)}
-                    accessibilityLabel={`Fullscreen artwork: ${artwork.title}`}
+                    accessible
+                    accessibilityRole="image"
+                    accessibilityLabel={`Artwork: ${artworkLabel(
+                      detail?.title ?? artwork.title,
+                      detail?.creator ?? artwork.creator
+                    )}`}
                   />
                 </View>
               </ScrollView>
@@ -497,8 +510,11 @@ export function FullscreenModal({
                     borderWidth: theme.borderWidth,
                   },
                 ]}
+                accessible
+                accessibilityLabel="No picture available for this artwork"
               >
                 <Text
+                  maxFontSizeMultiplier={MAX_FONT_SCALE_BADGE}
                   style={[
                     styles.artPlaceholder,
                     {
@@ -540,6 +556,7 @@ export function FullscreenModal({
 
           <View style={styles.metaBlock}>
             <Text
+              accessibilityRole="header"
               style={[
                 styles.title,
                 { color: theme.textPrimary, fontSize: theme.titleSize * 1.15 },
@@ -578,6 +595,7 @@ export function FullscreenModal({
               ]}
             >
               <Text
+                accessibilityRole="alert"
                 style={[
                   styles.noticeText,
                   { color: theme.textSecondary, fontSize: theme.bodySize },
@@ -668,6 +686,15 @@ export function FullscreenModal({
               </Text>
             </View>
           ) : null}
+
+          <Text
+            style={[
+              styles.sourceText,
+              { color: theme.textSecondary, fontSize: theme.bodySize * 0.875 },
+            ]}
+          >
+            {DATA_SOURCE_TEXT}
+          </Text>
 
           <View style={{ height: 32 }} />
         </ScrollView>
@@ -820,5 +847,10 @@ const styles = StyleSheet.create({
   scrollbarThumb: {
     width: 6,
     borderRadius: 3,
+  },
+  sourceText: {
+    textAlign: "center",
+    paddingHorizontal: 16,
+    marginTop: 8,
   },
 });

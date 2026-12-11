@@ -11,19 +11,24 @@ import {
     useWindowDimensions,
     View,
 } from "react-native";
-import { type Artwork, searchArtworks } from "../api/museum";
+import { type Artwork, DATA_SOURCE_TEXT } from "../api/museum";
 import {
     hydrateLoadedUris,
     isImageUriLoaded,
     markImageUriLoaded,
 } from "../db/imageCache";
+import type { SearchState } from "../hooks/useSearch";
 import type { AppTheme } from "../theme/colors";
+import {
+    artworkLabel,
+    MAX_FONT_SCALE_BADGE,
+    MAX_FONT_SCALE_SLIDE,
+} from "./accessibility";
 import { FullscreenModal } from "./FullscreenModal";
-
-const PAGE_SIZE = 10;
 
 interface SearchOverlayProps {
   visible: boolean;
+  search: SearchState;
   theme: AppTheme;
   dataSaver?: boolean;
   isFavorite?: (id: number) => boolean;
@@ -32,15 +37,9 @@ interface SearchOverlayProps {
   onClose: () => void;
 }
 
-function formatSearchServerError(err: unknown, fallback: string): string {
-  if (err instanceof Error && err.message.trim().length > 0) {
-    return `Museum server unreachable (${err.message}). Please try again later.`;
-  }
-  return `${fallback} Please try again later.`;
-}
-
 export function SearchOverlay({
   visible,
+  search,
   theme,
   dataSaver = false,
   isFavorite,
@@ -48,17 +47,21 @@ export function SearchOverlay({
   onToggleFavorite,
   onClose,
 }: SearchOverlayProps) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  // Large font (Raili): put the button under the title so both get the full width
+  const largeText = fontScale >= 1.35;
 
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Artwork[]>([]);
-  const [total, setTotal] = useState<number>(0);
-  const [activeQuery, setActiveQuery] = useState<string>("");
-
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    query,
+    results,
+    total,
+    activeQuery,
+    loading,
+    loadingMore,
+    hasSearched,
+    error,
+    canLoadMore,
+  } = search;
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
 
   const [manuallyLoadedIds, setManuallyLoadedIds] = useState<
@@ -90,61 +93,10 @@ export function SearchOverlay({
     setCacheTick((t) => t + 1);
   };
 
-  const runSearch = async () => {
-    const trimmed = query.trim();
-    if (!trimmed) {
-      setError("Please enter a search word.");
-      return;
-    }
-
-    setError(null);
-    setHasSearched(true);
-    setLoading(true);
-    setActiveQuery(trimmed);
+  const runSearch = () => {
     setFailedImageIds({});
-
-    try {
-      const response = await searchArtworks(trimmed, 0, PAGE_SIZE);
-      setResults(response.items);
-      setTotal(response.total);
-    } catch (err) {
-      setResults([]);
-      setTotal(0);
-      setError(formatSearchServerError(err, "Search failed."));
-    } finally {
-      setLoading(false);
-    }
+    search.runSearch();
   };
-
-  const handleLoadMore = async () => {
-    if (loading || loadingMore || !activeQuery) return;
-    if (results.length >= total) return;
-
-    setLoadingMore(true);
-    setError(null);
-
-    try {
-      const response = await searchArtworks(
-        activeQuery,
-        results.length,
-        PAGE_SIZE
-      );
-      setResults((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        const nextItems = response.items.filter((item) => !seen.has(item.id));
-        return [...prev, ...nextItems];
-      });
-      setTotal(response.total);
-    } catch (err) {
-      setError(
-        formatSearchServerError(err, "Could not load more results.")
-      );
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  const canLoadMore = results.length > 0 && results.length < total;
 
   const renderEmptyComponent = () => {
     if (!hasSearched || error) return undefined;
@@ -170,7 +122,7 @@ export function SearchOverlay({
     return (
       <View style={styles.footerBlock}>
         <Pressable
-          onPress={handleLoadMore}
+          onPress={search.loadMore}
           disabled={loadingMore}
           accessibilityRole="button"
           accessibilityLabel="Load more search results"
@@ -223,6 +175,8 @@ export function SearchOverlay({
         <View style={styles.header}>
           <View style={styles.topRow}>
             <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
               style={[
                 styles.heading,
                 { color: theme.textPrimary, fontSize: theme.titleSize * 1.15 },
@@ -245,6 +199,7 @@ export function SearchOverlay({
               ]}
             >
               <Text
+                maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                 style={[
                   styles.buttonText,
                   { color: theme.buttonText, fontSize: theme.bodySize },
@@ -256,11 +211,9 @@ export function SearchOverlay({
           </View>
 
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
             value={query}
-            onChangeText={(text) => {
-              setQuery(text);
-              if (error) setError(null);
-            }}
+            onChangeText={search.changeQuery}
             onSubmitEditing={runSearch}
             placeholder="Type a word (e.g. landscape, mask)..."
             placeholderTextColor={theme.textSecondary}
@@ -296,6 +249,7 @@ export function SearchOverlay({
             ]}
           >
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
               style={[
                 styles.buttonText,
                 { color: theme.buttonText, fontSize: theme.titleSize },
@@ -307,12 +261,25 @@ export function SearchOverlay({
 
           {hasSearched && !loading && !error ? (
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
               style={[
                 styles.summaryText,
                 { color: theme.textSecondary, fontSize: theme.bodySize },
               ]}
             >
               Showing {results.length} of {total} for "{activeQuery}"
+            </Text>
+          ) : null}
+
+          {hasSearched && !loading && !error ? (
+            <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
+              style={{
+                color: theme.textSecondary,
+                fontSize: theme.bodySize * 0.875,
+              }}
+            >
+              {DATA_SOURCE_TEXT}
             </Text>
           ) : null}
 
@@ -328,6 +295,8 @@ export function SearchOverlay({
               ]}
             >
               <Text
+                accessibilityRole="alert"
+                maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                 style={[
                   styles.errorText,
                   { color: theme.textPrimary, fontSize: theme.bodySize },
@@ -350,6 +319,7 @@ export function SearchOverlay({
                   ]}
                 >
                   <Text
+                    maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                     style={{
                       color: theme.buttonText,
                       fontSize: theme.bodySize,
@@ -423,6 +393,7 @@ export function SearchOverlay({
                     {shouldHideForDataSaver ? (
                       <View style={styles.imageStateBox}>
                         <Text
+                          maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                           style={{
                             color: theme.textSecondary,
                             fontSize: theme.bodySize,
@@ -446,6 +417,7 @@ export function SearchOverlay({
                             ]}
                           >
                             <Text
+                              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                               style={{
                                 color: theme.buttonText,
                                 fontSize: theme.bodySize,
@@ -460,6 +432,7 @@ export function SearchOverlay({
                     ) : hasFailed ? (
                       <View style={styles.imageStateBox}>
                         <Text
+                          maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                           style={{
                             color: theme.textPrimary,
                             fontSize: theme.bodySize,
@@ -483,6 +456,7 @@ export function SearchOverlay({
                           ]}
                         >
                           <Text
+                            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                             style={{
                               color: theme.buttonText,
                               fontSize: theme.bodySize,
@@ -501,6 +475,9 @@ export function SearchOverlay({
                           height: cardImageHeight,
                         }}
                         resizeMode="cover"
+                        accessible
+                        accessibilityRole="image"
+                        accessibilityLabel={`Artwork: ${artworkLabel(item.title, item.creator)}`}
                         onLoad={() => handleImageLoaded(item.id, effectiveUri)}
                         onError={() =>
                           setFailedImageIds((prev) => ({
@@ -511,6 +488,7 @@ export function SearchOverlay({
                       />
                     ) : (
                       <Text
+                        maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                         style={{
                           color: theme.textSecondary,
                           fontSize: theme.bodySize,
@@ -535,6 +513,7 @@ export function SearchOverlay({
                       ]}
                     >
                       <Text
+                        maxFontSizeMultiplier={MAX_FONT_SCALE_BADGE}
                         style={[
                           styles.fullscreenBadgeText,
                           {
@@ -548,8 +527,8 @@ export function SearchOverlay({
                     </Pressable>
                   </View>
 
-                  <View style={styles.metaRow}>
-                    <View style={styles.cardMetaText}>
+                  <View style={[styles.metaRow, largeText && styles.metaColumn]}>
+                    <View style={[styles.cardMetaText, largeText && styles.metaFullWidth]}>
                       <Text
                         style={[
                           styles.resultTitle,
@@ -719,6 +698,13 @@ const styles = StyleSheet.create({
   },
   fullscreenBadgeText: {
     fontWeight: "700",
+  },
+  metaColumn: {
+    flexDirection: "column",
+    alignItems: "stretch",
+  },
+  metaFullWidth: {
+    flex: 0,
   },
   metaRow: {
     flexDirection: "row",

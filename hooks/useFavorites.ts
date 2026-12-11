@@ -10,6 +10,7 @@ import {
 export function useFavorites() {
   const [favorites, setFavorites] = useState<SavedArtwork[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const loadFavorites = useCallback(async () => {
     setLoading(true);
@@ -26,9 +27,18 @@ export function useFavorites() {
   }, [loadFavorites]);
 
   const toggleFavorite = useCallback(async (artwork: Artwork) => {
-    const updated = await toggleFavoriteInDb(artwork);
-    setFavorites(updated);
+    try {
+      const updated = await toggleFavoriteInDb(artwork);
+      setFavorites(updated);
+    } catch {
+      // Errors are the system's problem: tell the user, keep the old list (C4)
+      setSaveError(
+        `"${artwork.title}" could not be saved or removed. Please try again.`
+      );
+    }
   }, []);
+
+  const clearSaveError = useCallback(() => setSaveError(null), []);
 
   const isFavorite = useCallback(
     (id: number) => favorites.some((item) => item.id === id),
@@ -48,6 +58,8 @@ export function useFavorites() {
     favorites,
     loading,
     toggleFavorite,
+    saveError,
+    clearSaveError,
     isFavorite,
     getSavedImageUri,
     reload: loadFavorites,

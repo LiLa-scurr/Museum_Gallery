@@ -49,11 +49,3 @@ export async function saveArtworkDetailToCache(
     console.warn("Failed to write cached artwork details:", error);
   }
 }
-
-export async function removeCachedArtworkDetail(id: number): Promise<void> {
-  try {
-    db.delete(artworkDetails).where(eq(artworkDetails.id, id)).run();
-  } catch (error) {
-    console.warn("Failed to remove cached artwork details:", error);
-  }
-}

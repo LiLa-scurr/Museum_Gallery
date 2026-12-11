@@ -50,3 +50,21 @@ export const loadedImages = sqliteTable("loaded_images", {
   uri: text("uri").primaryKey(),
   loadedAt: integer("loaded_at").notNull(),
 });
+
+// Mikko's "Continue": the last search, so the app can open there after a restart.
+// Always at most one row with id = 1.
+export const lastSearch = sqliteTable("last_search", {
+  id: integer("id").primaryKey(),
+  query: text("query").notNull(),
+  total: integer("total").notNull(), // total hits, needed for "Load More"
+  isOpen: integer("is_open", { mode: "boolean" }).notNull(), // search screen was open
+});
+
+// The results of the last search that were already loaded, in order.
+export const lastSearchResults = sqliteTable("last_search_results", {
+  position: integer("position").primaryKey(),
+  id: integer("id").notNull(),
+  title: text("title").notNull(),
+  creator: text("creator"),
+  imageUrl: text("image_url"),
+});

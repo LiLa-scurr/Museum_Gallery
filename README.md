@@ -59,6 +59,9 @@ To restart the app, swipe Expo Go away in the app switcher and open the project 
 | Full screen view with zoom and all available facts (missing facts are hidden) | `components/FullscreenModal.tsx` |
 | Save / remove favourites, images stored on the phone, open offline | `db/favorites.ts`, `hooks/useFavorites.ts` |
 | Settings: High contrast and Data saver, saved on the phone | `components/MenuOverlay.tsx`, `hooks/useSettings.ts`, `db/settings.ts`, `theme/colors.ts` |
+| Continue: after a restart the app opens at the last search | `hooks/useSearch.ts`, `db/lastSearch.ts` |
+| Old requests are cancelled when a new one starts | `api/museum.ts`, `hooks/useSearch.ts`, `hooks/useArtworks.ts` |
+| Screen reader labels, works at the largest font size | `components/accessibility.ts`, all components |
 | Loading, empty, error and retry states | all screens and components |
 
 ## Project structure

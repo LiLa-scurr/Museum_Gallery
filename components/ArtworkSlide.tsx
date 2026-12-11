@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+    Image,
+    Pressable,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+} from "react-native";
 import type { Artwork } from "../api/museum";
 import {
     hydrateLoadedUris,
@@ -8,6 +15,11 @@ import {
     subscribeImageCache,
 } from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
+import {
+    artworkLabel,
+    MAX_FONT_SCALE_BADGE,
+    MAX_FONT_SCALE_SLIDE,
+} from "./accessibility";
 
 interface ArtworkSlideProps {
   artwork: Artwork;
@@ -32,6 +44,11 @@ export function ArtworkSlide({
   onToggleSave,
   onOpenFullscreen,
 }: ArtworkSlideProps) {
+  // Large font (Raili): put SAVE under the title so both get the full width
+  const { fontScale } = useWindowDimensions();
+  const largeText = fontScale >= 1.35;
+  const label = artworkLabel(artwork.title, artwork.creator);
+
   const effectiveUri = isSaved
     ? savedImageUri ?? artwork.imageUrl
     : artwork.imageUrl;
@@ -121,6 +138,7 @@ export function ArtworkSlide({
         {shouldBlockForDataSaver ? (
           <View style={styles.centerBox}>
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
               style={[
                 styles.placeholderText,
                 { color: theme.textSecondary, fontSize: theme.bodySize },
@@ -143,6 +161,7 @@ export function ArtworkSlide({
                 ]}
               >
                 <Text
+                  maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                   style={[
                     styles.actionButtonText,
                     { color: theme.buttonText, fontSize: theme.bodySize },
@@ -156,6 +175,7 @@ export function ArtworkSlide({
         ) : imageFailed ? (
           <View style={styles.centerBox}>
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
               style={[
                 styles.errorText,
                 { color: theme.textPrimary, fontSize: theme.bodySize },
@@ -177,6 +197,7 @@ export function ArtworkSlide({
               ]}
             >
               <Text
+                maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                 style={[
                   styles.actionButtonText,
                   { color: theme.buttonText, fontSize: theme.bodySize },
@@ -194,11 +215,18 @@ export function ArtworkSlide({
             resizeMode="cover"
             onLoad={handleImageLoad}
             onError={() => setImageFailed(true)}
-            accessibilityLabel={`Artwork: ${artwork.title}`}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`Artwork: ${label}`}
           />
         ) : (
-          <View style={styles.centerBox}>
+          <View
+            style={styles.centerBox}
+            accessible
+            accessibilityLabel={`No picture available for ${artwork.title}`}
+          >
             <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
               style={[
                 styles.placeholderText,
                 { color: theme.textPrimary, fontSize: theme.titleSize },
@@ -212,7 +240,7 @@ export function ArtworkSlide({
         <Pressable
           onPress={() => onOpenFullscreen(artwork)}
           accessibilityRole="button"
-          accessibilityLabel="Open artwork in fullscreen"
+          accessibilityLabel={`Open ${artwork.title} in fullscreen`}
           style={[
             styles.fullscreenButton,
             {
@@ -223,6 +251,7 @@ export function ArtworkSlide({
           ]}
         >
           <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE_BADGE}
             style={[
               styles.fullscreenText,
               { color: theme.buttonText, fontSize: theme.bodySize },
@@ -233,9 +262,10 @@ export function ArtworkSlide({
         </Pressable>
       </View>
 
-      <View style={styles.bottomRow}>
-        <View style={styles.meta}>
+      <View style={[styles.bottomRow, largeText && styles.bottomColumn]}>
+        <View style={[styles.meta, largeText && styles.metaFullWidth]}>
           <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
             style={[
               styles.title,
               { color: theme.textPrimary, fontSize: theme.titleSize },
@@ -244,22 +274,27 @@ export function ArtworkSlide({
           >
             {artwork.title}
           </Text>
-          <Text
-            style={[
-              styles.creator,
-              { color: theme.textPrimary, fontSize: theme.bodySize },
-            ]}
-            numberOfLines={1}
-          >
-            {artwork.creator ?? "Artist"}
-          </Text>
+          {artwork.creator ? (
+            <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
+              style={[
+                styles.creator,
+                { color: theme.textPrimary, fontSize: theme.bodySize },
+              ]}
+              numberOfLines={1}
+            >
+              {artwork.creator}
+            </Text>
+          ) : null}
         </View>
 
         <Pressable
           onPress={() => onToggleSave(artwork)}
           accessibilityRole="button"
           accessibilityLabel={
-            isSaved ? "Remove from favorites" : "Save to favorites"
+            isSaved
+              ? `Remove ${artwork.title} from favorites`
+              : `Save ${artwork.title} to favorites`
           }
           style={[
             styles.saveButton,
@@ -271,6 +306,7 @@ export function ArtworkSlide({
           ]}
         >
           <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
             style={[
               styles.saveText,
               {
@@ -348,6 +384,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+  },
+  bottomColumn: {
+    flexDirection: "column",
+    alignItems: "stretch",
+  },
+  metaFullWidth: {
+    flex: 0,
   },
   meta: {
     flex: 1,

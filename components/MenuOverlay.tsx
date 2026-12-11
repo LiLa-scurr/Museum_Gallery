@@ -17,6 +17,11 @@ import {
     markImageUriLoaded,
 } from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
+import {
+    artworkLabel,
+    MAX_FONT_SCALE_BADGE,
+    MAX_FONT_SCALE_SLIDE,
+} from "./accessibility";
 import { FullscreenModal } from "./FullscreenModal";
 
 interface MenuOverlayProps {
@@ -42,7 +47,9 @@ export function MenuOverlay({
   onRemoveFavorite,
   onClose,
 }: MenuOverlayProps) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  // Large font (Raili): put the button under the title so both get the full width
+  const largeText = fontScale >= 1.35;
   const [selectedArtwork, setSelectedArtwork] = useState<SavedArtwork | null>(
     null
   );
@@ -97,6 +104,7 @@ export function MenuOverlay({
             <View style={styles.headerBlock}>
               <View style={styles.topRow}>
                 <Text
+                  accessibilityRole="header"
                   style={[
                     styles.heading,
                     { color: theme.textPrimary, fontSize: theme.titleSize * 1.15 },
@@ -140,6 +148,7 @@ export function MenuOverlay({
                 ]}
               >
                 <Text
+                  accessibilityRole="header"
                   style={[
                     styles.sectionTitle,
                     { color: theme.textPrimary, fontSize: theme.titleSize },
@@ -250,6 +259,7 @@ export function MenuOverlay({
               </View>
 
               <Text
+                accessibilityRole="header"
                 style={[
                   styles.sectionTitle,
                   { color: theme.textPrimary, fontSize: theme.titleSize },
@@ -315,6 +325,7 @@ export function MenuOverlay({
                   {shouldHideForDataSaver ? (
                     <View style={styles.dataSaverBox}>
                       <Text
+                        maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                         style={{
                           color: theme.textSecondary,
                           fontSize: theme.bodySize,
@@ -338,6 +349,7 @@ export function MenuOverlay({
                           ]}
                         >
                           <Text
+                            maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                             style={{
                               color: theme.buttonText,
                               fontSize: theme.bodySize,
@@ -352,6 +364,7 @@ export function MenuOverlay({
                   ) : hasFailed ? (
                     <View style={styles.dataSaverBox}>
                       <Text
+                        maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                         style={{
                           color: theme.textPrimary,
                           fontSize: theme.bodySize,
@@ -375,6 +388,7 @@ export function MenuOverlay({
                         ]}
                       >
                         <Text
+                          maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                           style={{
                             color: theme.buttonText,
                             fontSize: theme.bodySize,
@@ -393,6 +407,9 @@ export function MenuOverlay({
                         height: cardImageHeight,
                       }}
                       resizeMode="cover"
+                      accessible
+                      accessibilityRole="image"
+                      accessibilityLabel={`Artwork: ${artworkLabel(item.title, item.creator)}`}
                       onLoad={() => handleImageLoaded(item.id, effectiveUri)}
                       onError={() =>
                         setFailedIds((prev) => ({ ...prev, [item.id]: true }))
@@ -400,6 +417,7 @@ export function MenuOverlay({
                     />
                   ) : (
                     <Text
+                      maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
                       style={{
                         color: theme.textSecondary,
                         fontSize: theme.bodySize,
@@ -424,6 +442,7 @@ export function MenuOverlay({
                     ]}
                   >
                     <Text
+                      maxFontSizeMultiplier={MAX_FONT_SCALE_BADGE}
                       style={[
                         styles.fullscreenBadgeText,
                         {
@@ -437,8 +456,8 @@ export function MenuOverlay({
                   </Pressable>
                 </View>
 
-                <View style={styles.metaRow}>
-                  <View style={styles.cardMetaText}>
+                <View style={[styles.metaRow, largeText && styles.metaColumn]}>
+                  <View style={[styles.cardMetaText, largeText && styles.metaFullWidth]}>
                     <Text
                       style={[
                         styles.resultTitle,
@@ -611,6 +630,13 @@ const styles = StyleSheet.create({
   },
   fullscreenBadgeText: {
     fontWeight: "700",
+  },
+  metaColumn: {
+    flexDirection: "column",
+    alignItems: "stretch",
+  },
+  metaFullWidth: {
+    flex: 0,
   },
   metaRow: {
     flexDirection: "row",
