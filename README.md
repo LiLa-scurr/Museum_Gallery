@@ -1,56 +1,88 @@
-# Welcome to your Expo app 👋
+# Pocket Gallery (Museum Gallery)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A React Native / Expo app for exploring the open collection of the
+**Cleveland Museum of Art**. Search artworks, look at them full screen,
+read the facts about each work and save your favourites, also offline.
 
-## Get started
+Built for the graded UI assignment *Pocket Gallery* (UI Programming, Savonia, autumn 2026).
 
-1. Install dependencies
+- **Expo SDK:** 58 (`expo ~58.0.26`, React Native 0.88)
+- **Runs in:** Expo Go (no development build needed)
+- **Data source:** [Cleveland Museum of Art Open Access API](https://openaccess-api.clevelandart.org/), CC0. No API key or account needed.
 
-   ```bash
-   npm install
-   ```
+## Requirements
 
-2. Start the app
+- [Node.js](https://nodejs.org/) LTS and npm
+- [Git](https://git-scm.com/)
+- A phone with **Expo Go** installed ([iOS](https://apps.apple.com/app/expo-go/id982107779) / [Android](https://play.google.com/store/apps/details?id=host.exp.exponent)).
+  Expo Go must support **SDK 58**. If Expo Go says the project is incompatible, update Expo Go.
+- Computer and phone in the **same Wi-Fi network**
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run the app
 
 ```bash
-npm run reset-project
+# 1. Get the code
+git clone https://github.com/LiLa-scurr/Museum_Gallery.git
+cd Museum_Gallery
+
+# 2. Install dependencies
+npm install
+
+# 3. Start the Expo dev server
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+4. Open the app on the phone:
+   - **iPhone:** open the normal **Camera** app, scan the QR code in the terminal and tap the Expo Go banner.
+   - **Android:** open **Expo Go** and tap *Scan QR code*.
+5. The first start takes a moment while the JavaScript bundle loads. After that, the home feed shows random artworks.
 
-### Other setup steps
+### If the phone can't connect
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- Check that phone and computer are in the same Wi-Fi (guest or school networks often block this).
+- On iPhone, allow Expo Go to use the **local network** (Settings → Privacy & Security → Local Network → Expo Go).
+- Start with a tunnel instead: `npx expo start --tunnel`
+- Clear the cache after installing packages: `npx expo start --clear`
 
-## Learn more
+### Restart test in Expo Go
 
-To learn more about developing your project with Expo, look at the following resources:
+Expo Go loads the app from the dev server, so keep `npx expo start` running.
+To restart the app, swipe Expo Go away in the app switcher and open the project again
+(or press `r` in the terminal to reload). Saved works and settings must still be there.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Features
 
-## Join the community
+| Feature | Where |
+|---|---|
+| Search with button / keyboard submit, 10 results per page, *Load More* | `components/SearchOverlay.tsx`, `api/museum.ts` |
+| Home feed with random artworks, snap scrolling | `screens/HomeScreen.tsx`, `components/ArtworkSlide.tsx` |
+| Full screen view with zoom and all available facts (missing facts are hidden) | `components/FullscreenModal.tsx` |
+| Save / remove favourites, images stored on the phone, open offline | `db/favorites.ts`, `hooks/useFavorites.ts` |
+| Settings: High contrast and Data saver, saved on the phone | `components/MenuOverlay.tsx`, `hooks/useSettings.ts`, `db/settings.ts`, `theme/colors.ts` |
+| Loading, empty, error and retry states | all screens and components |
 
-Join our community of developers creating universal apps.
+## Project structure
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+src/app/      Expo Router routes (_layout.tsx, index.tsx)
+screens/      Screens: layout only, no fetch and no SQL
+components/   Reusable UI parts (slides, overlays, full screen view)
+hooks/        State and logic (ViewModel): useArtworks, useFavorites, useSettings, ...
+api/          Museum API client (Model): museum.ts
+db/           Local storage on the phone (Model): SQLite + Drizzle
+theme/        Colours and text sizes (standard and high contrast)
+design/       Sketches of the three main screens (made before the screen code)
+```
+
+## Useful commands
+
+```bash
+npx expo start          # start the dev server
+npx expo start --clear  # start with a clean cache
+npx tsc --noEmit        # type check
+npx expo lint           # lint
+```
+
+## License
+
+Code: see [LICENSE](LICENSE). Artwork data and images: Cleveland Museum of Art, CC0.
