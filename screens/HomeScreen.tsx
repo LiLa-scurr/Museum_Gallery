@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Pressable,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  View,
+    ActivityIndicator,
+    Alert,
+    FlatList,
+    type NativeScrollEvent,
+    type NativeSyntheticEvent,
+    Pressable,
+    SafeAreaView,
+    StyleSheet,
+    Text,
+    View,
 } from "react-native";
 import type { Artwork } from "../api/museum";
 import { ArtworkSlide } from "../components/ArtworkSlide";
@@ -24,8 +24,17 @@ import { useSettings } from "../hooks/useSettings";
 import { getTheme } from "../theme/colors";
 
 export default function HomeScreen() {
-  const { artworks, loading, error, serverError, isOfflineCache, reload } =
-    useArtworks(10);
+  const {
+    artworks,
+    loading,
+    error,
+    serverError,
+    isOfflineCache,
+    reload,
+    loadingMore,
+    loadMoreError,
+    loadMore,
+  } = useArtworks(10);
   const {
     favorites,
     isFavorite,
@@ -235,29 +244,49 @@ export default function HomeScreen() {
               />
             )}
             ListFooterComponent={
-              <Pressable
-                onPress={reload}
-                accessibilityRole="button"
-                accessibilityLabel="Load a new random set of artworks"
-                style={[
-                  styles.reloadFooter,
-                  {
-                    backgroundColor: theme.buttonBg,
-                    borderColor: theme.border,
-                    borderWidth: theme.borderWidth,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: theme.buttonText,
-                    fontWeight: "700",
-                    fontSize: theme.bodySize,
-                  }}
+              <View style={styles.footerBlock}>
+                {loadMoreError ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={[
+                      styles.statusText,
+                      { color: theme.textPrimary, fontSize: theme.bodySize },
+                    ]}
+                  >
+                    {loadMoreError}
+                  </Text>
+                ) : null}
+                <Pressable
+                  onPress={loadMore}
+                  disabled={loadingMore}
+                  accessibilityRole="button"
+                  accessibilityLabel="Load more random artworks"
+                  accessibilityState={{ busy: loadingMore, disabled: loadingMore }}
+                  style={[
+                    styles.reloadFooter,
+                    {
+                      backgroundColor: theme.buttonBg,
+                      borderColor: theme.border,
+                      borderWidth: theme.borderWidth,
+                      opacity: loadingMore ? 0.65 : 1,
+                    },
+                  ]}
                 >
-                  Load New Random Set
-                </Text>
-              </Pressable>
+                  {loadingMore ? (
+                    <ActivityIndicator size="small" color={theme.buttonText} />
+                  ) : (
+                    <Text
+                      style={{
+                        color: theme.buttonText,
+                        fontWeight: "700",
+                        fontSize: theme.bodySize,
+                      }}
+                    >
+                      {loadMoreError ? "Try Again" : "Load More"}
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
             }
           />
 
@@ -427,11 +456,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  footerBlock: {
+    marginVertical: 12,
+    gap: 8,
+  },
   reloadFooter: {
     minHeight: 48,
     borderRadius: 8,
     justifyContent: "center",
     alignItems: "center",
-    marginVertical: 12,
+    paddingHorizontal: 16,
   },
 });

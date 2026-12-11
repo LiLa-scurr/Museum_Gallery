@@ -154,42 +154,88 @@ export async function searchArtworks(
   };
 }
 
+// Total number of CC0 artworks with an image. Asked once, then kept for the session.
+let cachedRandomTotal: number | null = null;
+
+function shuffle<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// Random artworks for the home feed. Instead of one block of 10 neighbours
+// (which often look the same), it takes small groups of 2 from different parts
+// of the whole collection, mixes them and leaves out artworks that are already shown.
 export async function getRandomArtworks(
   limit = 10,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  excludeIds: ReadonlySet<number> = new Set()
 ): Promise<{ total: number; items: Artwork[] }> {
-  const probeJson = await fetchJson<{ info: { total: number } }>(
-    "?has_image=1&cc0=1&skip=0&limit=1&fields=id",
-    signal
+  if (cachedRandomTotal === null) {
+    const probeJson = await fetchJson<{ info: { total: number } }>(
+      "?has_image=1&cc0=1&skip=0&limit=1&fields=id",
+      signal
+    );
+    cachedRandomTotal = probeJson.info.total ?? 0;
+  }
+  const total = cachedRandomTotal;
+
+  const groupSize = 2;
+  // A few extra items, so there are still enough after removing duplicates
+  const groups = Math.ceil(limit / groupSize) + 1;
+  const maxSkip = Math.max(0, total - groupSize);
+  const part = (maxSkip + 1) / groups;
+
+  // One random place in each part of the collection
+  const skips = Array.from({ length: groups }, (_, i) =>
+    Math.min(maxSkip, Math.floor(part * i + Math.random() * part))
   );
-  const total = probeJson.info.total ?? 0;
-  const maxSkip = Math.max(0, total - limit);
-  const randomSkip = Math.floor(Math.random() * (maxSkip + 1));
 
-  const pathAndQuery =
-    "?has_image=1&cc0=1" +
-    "&skip=" +
-    randomSkip +
-    "&limit=" +
-    limit +
-    "&fields=id,title,creators,images";
-
-  const json = await fetchJson<{ info?: { total?: number }; data?: ApiArtwork[] }>(
-    pathAndQuery,
-    signal
+  const results = await Promise.allSettled(
+    skips.map((skip) =>
+      fetchJson<{ data?: ApiArtwork[] }>(
+        "?has_image=1&cc0=1" +
+          "&skip=" +
+          skip +
+          "&limit=" +
+          groupSize +
+          "&fields=id,title,creators,images",
+        signal
+      )
+    )
   );
 
-  const rawItems = json.data ?? [];
-  const items: Artwork[] = rawItems.map((a) => ({
-    id: a.id,
-    title: a.title,
-    creator: a.creators?.[0]?.description ?? null,
-    imageUrl: a.images?.web?.url ?? null,
-  }));
+  if (signal?.aborted) {
+    throw signal.reason ?? new Error("Aborted");
+  }
+  const loaded = results.filter(
+    (r): r is PromiseFulfilledResult<{ data?: ApiArtwork[] }> =>
+      r.status === "fulfilled"
+  );
+  if (loaded.length === 0) {
+    // All requests failed (e.g. offline): pass the first error on
+    throw (results[0] as PromiseRejectedResult).reason;
+  }
+
+  const seen = new Set<number>(excludeIds);
+  const items: Artwork[] = [];
+  for (const a of shuffle(loaded.flatMap((r) => r.value.data ?? []))) {
+    if (seen.has(a.id)) continue;
+    seen.add(a.id);
+    items.push({
+      id: a.id,
+      title: a.title,
+      creator: a.creators?.[0]?.description ?? null,
+      imageUrl: a.images?.web?.url ?? null,
+    });
+  }
 
   return {
-    total: json.info?.total ?? items.length,
-    items,
+    total,
+    items: items.slice(0, limit),
   };
 }
 

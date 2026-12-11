@@ -9,6 +9,12 @@ export function useArtworks(initialLimit = 10) {
   const [error, setError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isOfflineCache, setIsOfflineCache] = useState<boolean>(false);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+
+  // Always the current list, for "Load More" (which ids are already shown)
+  const artworksRef = useRef<Artwork[]>([]);
+  artworksRef.current = artworks;
 
   // The running request, so a new load can cancel the old one (C8)
   const abortRef = useRef<AbortController | null>(null);
@@ -20,6 +26,8 @@ export function useArtworks(initialLimit = 10) {
       abortRef.current = controller;
 
       setLoading(true);
+      setLoadingMore(false);
+      setLoadMoreError(null);
       setError(null);
       setServerError(null);
 
@@ -61,6 +69,39 @@ export function useArtworks(initialLimit = 10) {
     [initialLimit]
   );
 
+  // "Load More": adds new random artworks under the ones already shown (like in Search)
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMore) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const shown = artworksRef.current;
+      const result = await getRandomArtworks(
+        initialLimit,
+        controller.signal,
+        new Set(shown.map((item) => item.id))
+      );
+      const merged = [...shown, ...(result.items ?? [])];
+      setArtworks(merged);
+      setIsOfflineCache(false);
+      setServerError(null);
+      await saveLastFeedArtworks(merged);
+    } catch (err: unknown) {
+      if (isAbortError(err) || controller.signal.aborted) return;
+      setLoadMoreError(friendlyErrorMessage(err, "Could not load more artworks."));
+    } finally {
+      if (abortRef.current === controller) {
+        setLoadingMore(false);
+      }
+    }
+  }, [loading, loadingMore, initialLimit]);
+
   useEffect(() => {
     loadRandomArtworks(initialLimit);
     return () => abortRef.current?.abort();
@@ -72,6 +113,9 @@ export function useArtworks(initialLimit = 10) {
     error,
     serverError,
     isOfflineCache,
+    loadingMore,
+    loadMoreError,
+    loadMore,
     reload: () => loadRandomArtworks(initialLimit),
   };
 }
