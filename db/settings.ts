@@ -1,6 +1,9 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+// db/settings.ts – app settings in SQLite (Drizzle), one row with id = 1
+import { eq } from "drizzle-orm";
+import { db } from "./client";
+import { settings as settingsTable } from "./schema";
 
-const SETTINGS_KEY = "@museum_gallery:settings";
+const SETTINGS_ROW_ID = 1;
 
 export interface AppSettings {
   highContrast: boolean;
@@ -14,18 +17,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export async function getSettings(): Promise<AppSettings> {
   try {
-    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const row = db
+      .select()
+      .from(settingsTable)
+      .where(eq(settingsTable.id, SETTINGS_ROW_ID))
+      .get();
+    if (!row) return DEFAULT_SETTINGS;
     return {
-      highContrast:
-        typeof parsed.highContrast === "boolean"
-          ? parsed.highContrast
-          : DEFAULT_SETTINGS.highContrast,
-      dataSaver:
-        typeof parsed.dataSaver === "boolean"
-          ? parsed.dataSaver
-          : DEFAULT_SETTINGS.dataSaver,
+      highContrast: row.highContrast,
+      dataSaver: row.dataSaver,
     };
   } catch (err) {
     console.error("Failed to load settings from db:", err);
@@ -35,7 +35,20 @@ export async function getSettings(): Promise<AppSettings> {
 
 export async function saveSettings(settings: AppSettings): Promise<void> {
   try {
-    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    db.insert(settingsTable)
+      .values({
+        id: SETTINGS_ROW_ID,
+        highContrast: settings.highContrast,
+        dataSaver: settings.dataSaver,
+      })
+      .onConflictDoUpdate({
+        target: settingsTable.id,
+        set: {
+          highContrast: settings.highContrast,
+          dataSaver: settings.dataSaver,
+        },
+      })
+      .run();
   } catch (err) {
     console.error("Failed to save settings to db:", err);
     throw err;

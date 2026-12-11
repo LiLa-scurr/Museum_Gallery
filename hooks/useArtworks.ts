@@ -1,8 +1,6 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 import { Artwork, getRandomArtworks } from "../api/museum";
-
-const LAST_ARTWORKS_KEY = "@museum_gallery:last_artworks";
+import { getLastFeedArtworks, saveLastFeedArtworks } from "../db/feedCache";
 
 function formatServerError(err: unknown): string {
   if (err instanceof Error && err.message.trim().length > 0) {
@@ -24,18 +22,9 @@ export function useArtworks(initialLimit = 10) {
       setError(null);
       setServerError(null);
 
-      let cachedItems: Artwork[] = [];
-      try {
-        const raw = await AsyncStorage.getItem(LAST_ARTWORKS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            cachedItems = parsed;
-            setArtworks(parsed);
-          }
-        }
-      } catch {
-        // Cache-Lesefehler ignorieren
+      const cachedItems: Artwork[] = await getLastFeedArtworks();
+      if (cachedItems.length > 0) {
+        setArtworks(cachedItems);
       }
 
       try {
@@ -44,7 +33,7 @@ export function useArtworks(initialLimit = 10) {
         setArtworks(nextItems);
         setIsOfflineCache(false);
         setServerError(null);
-        await AsyncStorage.setItem(LAST_ARTWORKS_KEY, JSON.stringify(nextItems));
+        await saveLastFeedArtworks(nextItems);
       } catch (err: unknown) {
         const friendlyMessage = formatServerError(err);
         setServerError(friendlyMessage);

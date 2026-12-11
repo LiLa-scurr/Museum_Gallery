@@ -1,6 +1,9 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+// db/imageCache.ts – remembers which image URLs were already loaded (SQLite + Drizzle)
+import { desc, notInArray } from "drizzle-orm";
+import { db } from "./client";
+import { loadedImages } from "./schema";
 
-const LOADED_IMAGES_KEY = "@museum_gallery:loaded_image_uris";
+const MAX_REMEMBERED_URIS = 300;
 const loadedUriSet = new Set<string>();
 let hydrated = false;
 
@@ -28,15 +31,9 @@ async function hydrateLoadedUris(force = false): Promise<void> {
   if (hydrated && !force) return;
   hydrated = true;
   try {
-    const raw = await AsyncStorage.getItem(LOADED_IMAGES_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      for (const uri of parsed) {
-        if (typeof uri === "string") {
-          loadedUriSet.add(uri);
-        }
-      }
+    const rows = db.select({ uri: loadedImages.uri }).from(loadedImages).all();
+    for (const row of rows) {
+      loadedUriSet.add(row.uri);
     }
   } catch {
     // Ignorieren
@@ -56,10 +53,21 @@ export async function markImageUriLoaded(
   const wasAdded = !loadedUriSet.has(uri);
   loadedUriSet.add(uri);
   try {
-    await AsyncStorage.setItem(
-      LOADED_IMAGES_KEY,
-      JSON.stringify(Array.from(loadedUriSet).slice(-300))
-    );
+    const now = Date.now();
+    db.insert(loadedImages)
+      .values({ uri, loadedAt: now })
+      .onConflictDoUpdate({ target: loadedImages.uri, set: { loadedAt: now } })
+      .run();
+
+    // Keep only the newest entries, like before
+    const newest = db
+      .select({ uri: loadedImages.uri })
+      .from(loadedImages)
+      .orderBy(desc(loadedImages.loadedAt))
+      .limit(MAX_REMEMBERED_URIS);
+    db.delete(loadedImages)
+      .where(notInArray(loadedImages.uri, newest))
+      .run();
   } catch {
     // Ignorieren
   }

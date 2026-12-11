@@ -1,51 +1,59 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+// db/artworkDetails.ts – details of opened artworks in SQLite (Drizzle), for offline use
+import { eq } from "drizzle-orm";
 import type { ArtworkDetail } from "../api/museum";
-
-const DETAILS_STORAGE_KEY = "@museum_gallery:artwork_details";
-
-type DetailsMap = Record<string, ArtworkDetail>;
-
-async function readDetailsMap(): Promise<DetailsMap> {
-  try {
-    const raw = await AsyncStorage.getItem(DETAILS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch (error) {
-    console.warn("Failed to read cached artwork details:", error);
-    return {};
-  }
-}
-
-async function writeDetailsMap(map: DetailsMap): Promise<void> {
-  try {
-    await AsyncStorage.setItem(DETAILS_STORAGE_KEY, JSON.stringify(map));
-  } catch (error) {
-    console.warn("Failed to write cached artwork details:", error);
-  }
-}
+import { db } from "./client";
+import { artworkDetails } from "./schema";
 
 export async function getCachedArtworkDetail(
   id: number
 ): Promise<ArtworkDetail | null> {
-  const map = await readDetailsMap();
-  return map[String(id)] ?? null;
+  try {
+    const row = db
+      .select()
+      .from(artworkDetails)
+      .where(eq(artworkDetails.id, id))
+      .get();
+    if (!row) return null;
+    const { id: _id, ...detail } = row;
+    return detail;
+  } catch (error) {
+    console.warn("Failed to read cached artwork details:", error);
+    return null;
+  }
 }
 
 export async function saveArtworkDetailToCache(
   id: number,
   detail: ArtworkDetail
 ): Promise<void> {
-  const map = await readDetailsMap();
-  map[String(id)] = detail;
-  await writeDetailsMap(map);
+  try {
+    const values = {
+      uri: detail.uri,
+      aspectRatio: detail.aspectRatio,
+      title: detail.title,
+      creator: detail.creator,
+      creationDate: detail.creationDate,
+      technique: detail.technique,
+      measurements: detail.measurements,
+      department: detail.department,
+      culture: detail.culture,
+      collection: detail.collection,
+      creditline: detail.creditline,
+      description: detail.description,
+    };
+    db.insert(artworkDetails)
+      .values({ id, ...values })
+      .onConflictDoUpdate({ target: artworkDetails.id, set: values })
+      .run();
+  } catch (error) {
+    console.warn("Failed to write cached artwork details:", error);
+  }
 }
 
 export async function removeCachedArtworkDetail(id: number): Promise<void> {
-  const map = await readDetailsMap();
-  const key = String(id);
-  if (key in map) {
-    delete map[key];
-    await writeDetailsMap(map);
+  try {
+    db.delete(artworkDetails).where(eq(artworkDetails.id, id)).run();
+  } catch (error) {
+    console.warn("Failed to remove cached artwork details:", error);
   }
 }

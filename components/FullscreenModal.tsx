@@ -601,7 +601,7 @@ export function FullscreenModal({
                 >
                   <Text
                     style={{
-                      color: theme.buttonBg,
+                      color: theme.buttonText,
                       fontSize: theme.bodySize,
                       fontWeight: "700",
                     }}

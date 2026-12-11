@@ -1,13 +1,14 @@
-// db/favorites.ts
-import AsyncStorage from "@react-native-async-storage/async-storage";
+// db/favorites.ts – saved works in SQLite (Drizzle) + local image files
+import { desc, eq } from "drizzle-orm";
 import { Directory, File, Paths } from "expo-file-system";
 import type { Artwork } from "../api/museum";
+import { db } from "./client";
+import { favorites as favoritesTable } from "./schema";
 
 export interface SavedArtwork extends Artwork {
   localImageUri?: string | null;
 }
 
-const FAVORITES_KEY = "@museum_gallery:favorites";
 const FAVORITES_DIR = new Directory(Paths.document, "favorites");
 
 async function downloadImageLocally(
@@ -42,19 +43,43 @@ async function deleteLocalImage(localUri?: string | null): Promise<void> {
 
 export async function getFavorites(): Promise<SavedArtwork[]> {
   try {
-    const raw = await AsyncStorage.getItem(FAVORITES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const rows = db
+      .select()
+      .from(favoritesTable)
+      .orderBy(desc(favoritesTable.savedAt))
+      .all();
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      creator: row.creator,
+      imageUrl: row.imageUrl,
+      localImageUri: row.localImageUri,
+    }));
   } catch (err) {
     console.error("Failed to load favorites from db:", err);
     return [];
   }
 }
 
+// Replaces all saved works with the given list (first item = newest).
 export async function saveFavorites(favorites: SavedArtwork[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.delete(favoritesTable).run();
+      favorites.forEach((item, index) => {
+        tx.insert(favoritesTable)
+          .values({
+            id: item.id,
+            title: item.title,
+            creator: item.creator,
+            imageUrl: item.imageUrl,
+            localImageUri: item.localImageUri ?? null,
+            savedAt: now - index,
+          })
+          .run();
+      });
+    });
   } catch (err) {
     console.error("Failed to save favorites to db:", err);
     throw err;
@@ -62,25 +87,35 @@ export async function saveFavorites(favorites: SavedArtwork[]): Promise<void> {
 }
 
 export async function toggleFavorite(artwork: Artwork): Promise<SavedArtwork[]> {
-  const current = await getFavorites();
-  const existing = current.find((item) => item.id === artwork.id);
+  const existing = db
+    .select()
+    .from(favoritesTable)
+    .where(eq(favoritesTable.id, artwork.id))
+    .get();
 
   if (existing) {
     await deleteLocalImage(existing.localImageUri);
-    const updated = current.filter((item) => item.id !== artwork.id);
-    await saveFavorites(updated);
-    return updated;
+    db.delete(favoritesTable).where(eq(favoritesTable.id, artwork.id)).run();
+    return getFavorites();
   }
 
   const localImageUri = await downloadImageLocally(artwork.id, artwork.imageUrl);
-  const newEntry: SavedArtwork = { ...artwork, localImageUri };
-  const updated = [newEntry, ...current];
-  await saveFavorites(updated);
-  return updated;
+  db.insert(favoritesTable)
+    .values({
+      id: artwork.id,
+      title: artwork.title,
+      creator: artwork.creator,
+      imageUrl: artwork.imageUrl,
+      localImageUri,
+      savedAt: Date.now(),
+    })
+    .onConflictDoNothing()
+    .run();
+  return getFavorites();
 }
 
 export async function clearFavorites(): Promise<void> {
   const current = await getFavorites();
   await Promise.all(current.map((item) => deleteLocalImage(item.localImageUri)));
-  await AsyncStorage.removeItem(FAVORITES_KEY);
+  db.delete(favoritesTable).run();
 }
