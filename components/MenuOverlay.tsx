@@ -25,6 +25,8 @@ import {
 import { OverlayHeader, useOverlayTopPadding } from "./OverlayHeader";
 import { FullscreenModal } from "./FullscreenModal";
 import { ScrollBar, useScrollBar } from "./ScrollBar";
+import { UndoRemoveOverlay } from "./UndoRemoveOverlay";
+import { useUndoRemove } from "../hooks/useUndoRemove";
 
 interface MenuOverlayProps {
   visible: boolean;
@@ -54,6 +56,8 @@ export function MenuOverlay({
   const largeText = fontScale >= 1.35;
   const topPadding = useOverlayTopPadding();
   const scrollBar = useScrollBar();
+  // Remove with Undo: the card stays for a few seconds before it is really removed
+  const undoRemove = useUndoRemove(onRemoveFavorite);
   // Menu opened again: the list starts at the top
   const resetScrollBar = scrollBar.reset;
   useEffect(() => {
@@ -110,7 +114,15 @@ export function MenuOverlay({
             onScroll={scrollBar.onScroll}
             onContentSizeChange={scrollBar.onContentSizeChange}
             data={favorites}
-            extraData={{ dataSaver, manuallyLoadedIds, failedIds, cacheTick }}
+            extraData={{
+              dataSaver,
+              manuallyLoadedIds,
+              failedIds,
+              cacheTick,
+              getRemaining: undoRemove.getRemaining,
+            }}
+            // When a card disappears above, the visible cards do not jump
+            maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
             keyExtractor={(item) => String(item.id)}
             contentContainerStyle={[styles.listContent, { paddingTop: topPadding }]}
             ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
@@ -286,6 +298,8 @@ export function MenuOverlay({
               const hasFailed = Boolean(failedIds[item.id]);
               const shouldHideForDataSaver =
                 dataSaver && !alreadyKnown && !isLoadedManually;
+              const remaining = undoRemove.getRemaining(item.id);
+              const isPending = remaining !== null;
 
               return (
                 <View
@@ -299,6 +313,8 @@ export function MenuOverlay({
                   ]}
                 >
                   <View
+                    importantForAccessibility={isPending ? "no-hide-descendants" : "auto"}
+                    accessibilityElementsHidden={isPending}
                     style={[
                       styles.imageBox,
                       {
@@ -442,7 +458,11 @@ export function MenuOverlay({
                     </Pressable>
                   </View>
 
-                  <View style={[styles.metaRow, largeText && styles.metaColumn]}>
+                  <View
+                    importantForAccessibility={isPending ? "no-hide-descendants" : "auto"}
+                    accessibilityElementsHidden={isPending}
+                    style={[styles.metaRow, largeText && styles.metaColumn]}
+                  >
                     <View style={[styles.cardMetaText, largeText && styles.metaFullWidth]}>
                       <Text
                         style={[
@@ -471,7 +491,7 @@ export function MenuOverlay({
                     </View>
 
                     <Pressable
-                      onPress={() => onRemoveFavorite(item)}
+                      onPress={() => undoRemove.startRemove(item)}
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${item.title} from saved works`}
                       style={[
@@ -496,6 +516,16 @@ export function MenuOverlay({
                       </Text>
                     </Pressable>
                   </View>
+
+                  {remaining ? (
+                    <UndoRemoveOverlay
+                      title={item.title}
+                      seconds={remaining.seconds}
+                      fraction={remaining.fraction}
+                      theme={theme}
+                      onUndo={() => undoRemove.undo(item)}
+                    />
+                  ) : null}
                 </View>
               );
             }}
