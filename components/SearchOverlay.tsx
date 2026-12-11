@@ -24,6 +24,7 @@ import {
     MAX_FONT_SCALE_BADGE,
     MAX_FONT_SCALE_SLIDE,
 } from "./accessibility";
+import { OverlayHeader, useOverlayTopPadding } from "./OverlayHeader";
 import { FullscreenModal } from "./FullscreenModal";
 
 interface SearchOverlayProps {
@@ -50,6 +51,7 @@ export function SearchOverlay({
   const { width, height, fontScale } = useWindowDimensions();
   // Large font (Raili): put the button under the title so both get the full width
   const largeText = fontScale >= 1.35;
+  const topPadding = useOverlayTopPadding();
 
   const {
     query,
@@ -172,43 +174,14 @@ export function SearchOverlay({
       }}
     >
       <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={styles.header}>
-          <View style={styles.topRow}>
-            <Text
-              accessibilityRole="header"
-              maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
-              style={[
-                styles.heading,
-                { color: theme.textPrimary, fontSize: theme.titleSize * 1.15 },
-              ]}
-            >
-              Search
-            </Text>
-
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close search"
-              style={[
-                styles.closeButton,
-                {
-                  backgroundColor: theme.buttonBg,
-                  borderColor: theme.border,
-                  borderWidth: theme.borderWidth,
-                },
-              ]}
-            >
-              <Text
-                maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
-                style={[
-                  styles.buttonText,
-                  { color: theme.buttonText, fontSize: theme.bodySize },
-                ]}
-              >
-                Close
-              </Text>
-            </Pressable>
-          </View>
+        <View style={[styles.header, { paddingTop: topPadding }]}>
+          <OverlayHeader
+            title="Search"
+            closeLabel="Close search"
+            theme={theme}
+            onClose={onClose}
+            titleMaxFontScale={MAX_FONT_SCALE_SLIDE}
+          />
 
           <TextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
@@ -613,24 +586,8 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 16,
-    paddingTop: 44,
     paddingBottom: 10,
     gap: 10,
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  heading: {
-    fontWeight: "700",
-  },
-  closeButton: {
-    minHeight: 46,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
   },
   input: {
     minHeight: 50,

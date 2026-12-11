@@ -22,6 +22,7 @@ import {
     MAX_FONT_SCALE_BADGE,
     MAX_FONT_SCALE_SLIDE,
 } from "./accessibility";
+import { OverlayHeader, useOverlayTopPadding } from "./OverlayHeader";
 import { FullscreenModal } from "./FullscreenModal";
 
 interface MenuOverlayProps {
@@ -50,6 +51,7 @@ export function MenuOverlay({
   const { width, height, fontScale } = useWindowDimensions();
   // Large font (Raili): put the button under the title so both get the full width
   const largeText = fontScale >= 1.35;
+  const topPadding = useOverlayTopPadding();
   const [selectedArtwork, setSelectedArtwork] = useState<SavedArtwork | null>(
     null
   );
@@ -98,44 +100,16 @@ export function MenuOverlay({
           data={favorites}
           extraData={{ dataSaver, manuallyLoadedIds, failedIds, cacheTick }}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingTop: topPadding }]}
           ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
           ListHeaderComponent={
             <View style={styles.headerBlock}>
-              <View style={styles.topRow}>
-                <Text
-                  accessibilityRole="header"
-                  style={[
-                    styles.heading,
-                    { color: theme.textPrimary, fontSize: theme.titleSize * 1.15 },
-                  ]}
-                >
-                  Menu
-                </Text>
-
-                <Pressable
-                  onPress={onClose}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close menu"
-                  style={[
-                    styles.closeButton,
-                    {
-                      backgroundColor: theme.buttonBg,
-                      borderColor: theme.border,
-                      borderWidth: theme.borderWidth,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.buttonText,
-                      { color: theme.buttonText, fontSize: theme.titleSize },
-                    ]}
-                  >
-                    Close
-                  </Text>
-                </Pressable>
-              </View>
+              <OverlayHeader
+                title="Menu"
+                closeLabel="Close menu"
+                theme={theme}
+                onClose={onClose}
+              />
 
               <View
                 style={[
@@ -533,31 +507,11 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 44,
     paddingBottom: 0,
   },
   headerBlock: {
     gap: 14,
     marginBottom: 14,
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  heading: {
-    fontWeight: "700",
-  },
-  closeButton: {
-    minHeight: 54,
-    minWidth: 112,
-    paddingHorizontal: 22,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  buttonText: {
-    fontWeight: "700",
   },
   settingsCard: {
     borderRadius: 12,
