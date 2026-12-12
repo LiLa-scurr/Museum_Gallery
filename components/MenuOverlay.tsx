@@ -15,6 +15,7 @@ import {
     hydrateLoadedUris,
     isImageUriLoaded,
     markImageUriLoaded,
+    subscribeImageCache,
 } from "../db/imageCache";
 import type { AppTheme } from "../theme/colors";
 import {
@@ -72,6 +73,12 @@ export function MenuOverlay({
   >({});
   const [failedIds, setFailedIds] = useState<Record<number, boolean>>({});
   const [cacheTick, setCacheTick] = useState<number>(0);
+
+  // A picture loaded anywhere (e.g. in Fullscreen) counts as loaded here too:
+  // redraw the cards, so the Data Saver shows it instead of "Tap to load" (BT-4)
+  useEffect(() => {
+    return subscribeImageCache(() => setCacheTick((t) => t + 1));
+  }, []);
 
   useEffect(() => {
     if (!visible) return;

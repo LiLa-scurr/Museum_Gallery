@@ -16,6 +16,7 @@ import {
     hydrateLoadedUris,
     isImageUriLoaded,
     markImageUriLoaded,
+    subscribeImageCache,
 } from "../db/imageCache";
 import type { SearchState } from "../hooks/useSearch";
 import type { AppTheme } from "../theme/colors";
@@ -85,6 +86,12 @@ export function SearchOverlay({
     {}
   );
   const [cacheTick, setCacheTick] = useState<number>(0);
+
+  // A picture loaded anywhere (e.g. in Fullscreen) counts as loaded here too:
+  // redraw the cards, so the Data Saver shows it instead of "Tap to load" (BT-4)
+  useEffect(() => {
+    return subscribeImageCache(() => setCacheTick((t) => t + 1));
+  }, []);
 
   useEffect(() => {
     if (!visible) return;
