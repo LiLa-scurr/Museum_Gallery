@@ -26,6 +26,7 @@ import {
 } from "./accessibility";
 import { OverlayHeader, useOverlayTopPadding } from "./OverlayHeader";
 import { FullscreenModal } from "./FullscreenModal";
+import { OfflineBanner } from "./OfflineBanner";
 import { ScrollBar, useScrollBar } from "./ScrollBar";
 
 interface SearchOverlayProps {
@@ -192,6 +193,8 @@ export function SearchOverlay({
             titleMaxFontScale={MAX_FONT_SCALE_SLIDE}
           />
 
+          <OfflineBanner theme={theme} />
+
           <TextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE_SLIDE}
             value={query}
@@ -286,7 +289,7 @@ export function SearchOverlay({
               >
                 {error}
               </Text>
-              {activeQuery ? (
+              {query.trim() ? (
                 <Pressable
                   onPress={runSearch}
                   accessibilityRole="button"

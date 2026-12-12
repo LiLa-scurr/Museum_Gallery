@@ -15,6 +15,7 @@ import type { Artwork } from "../api/museum";
 import { ArtworkSlide } from "../components/ArtworkSlide";
 import { FullscreenModal } from "../components/FullscreenModal";
 import { MenuOverlay } from "../components/MenuOverlay";
+import { OfflineBanner, useIsOffline } from "../components/OfflineBanner";
 import { SearchOverlay } from "../components/SearchOverlay";
 import { hydrateLoadedUris } from "../db/imageCache";
 import { useArtworks } from "../hooks/useArtworks";
@@ -35,6 +36,7 @@ export default function HomeScreen() {
     loadMoreError,
     loadMore,
   } = useArtworks(10);
+  const isOffline = useIsOffline();
   const {
     favorites,
     isFavorite,
@@ -122,6 +124,13 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
+      {/* The general offline notice, unless the feed banner below already says it */}
+      {isOffline && !(serverError || isOfflineCache) ? (
+        <View style={styles.bannerWrap}>
+          <OfflineBanner theme={theme} />
+        </View>
+      ) : null}
+
       {serverError || isOfflineCache ? (
         <View style={styles.bannerWrap}>
           <View
@@ -169,7 +178,8 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {loading ? (
+      {/* While trying again, the cached artworks stay on screen */}
+      {loading && artworks.length === 0 ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={theme.textPrimary} />
           <Text

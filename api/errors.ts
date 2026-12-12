@@ -7,6 +7,14 @@ export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === "AbortError";
 }
 
+// Second failure in a row (after Retry): say it plainly, without repeating the first message.
+export function stillFailingMessage(err: unknown): string {
+  if (err instanceof MuseumServerError) {
+    return "The museum server is still not answering.";
+  }
+  return "Still no connection.";
+}
+
 export function friendlyErrorMessage(err: unknown, action: string): string {
   if (err instanceof MuseumServerError) {
     return `${action} The museum server is not answering right now. Please try again later.`;

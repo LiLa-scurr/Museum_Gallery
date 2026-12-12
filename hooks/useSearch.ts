@@ -1,6 +1,10 @@
 // hooks/useSearch.ts – state and logic of the search (ViewModel for SearchOverlay)
 import { useCallback, useEffect, useRef, useState } from "react";
-import { friendlyErrorMessage, isAbortError } from "../api/errors";
+import {
+  friendlyErrorMessage,
+  isAbortError,
+  stillFailingMessage,
+} from "../api/errors";
 import { type Artwork, searchArtworks } from "../api/museum";
 import {
   getLastSearch,
@@ -25,6 +29,8 @@ export function useSearch() {
 
   // The running request, so a new one can cancel the old one (C8)
   const abortRef = useRef<AbortController | null>(null);
+  // The word of the last failed search, so a failed Retry gets the "still" message
+  const failedQueryRef = useRef<string | null>(null);
 
   const startRequest = () => {
     abortRef.current?.abort();
@@ -74,6 +80,9 @@ export function useSearch() {
     }
 
     const controller = startRequest();
+    // Kept, so the old results stay on screen if this search fails
+    const previousQuery = activeQuery;
+    const hadResults = results.length > 0;
     setError(null);
     setHasSearched(true);
     setLoading(true);
@@ -89,12 +98,26 @@ export function useSearch() {
       );
       setResults(response.items);
       setTotal(response.total);
+      failedQueryRef.current = null;
       await saveLastSearch(trimmed, response.total, response.items);
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted) return;
-      setResults([]);
-      setTotal(0);
-      setError(friendlyErrorMessage(err, "Search failed."));
+      const retried = failedQueryRef.current === trimmed;
+      failedQueryRef.current = trimmed;
+      const first = retried
+        ? stillFailingMessage(err)
+        : friendlyErrorMessage(err, "Search failed.");
+      if (hadResults) {
+        // Keep the results that are already on the phone (incl. their pictures)
+        setActiveQuery(previousQuery);
+        setError(
+          `${first} Showing your last results for "${previousQuery}". Your saved works are in the Menu.`
+        );
+      } else {
+        setResults([]);
+        setTotal(0);
+        setError(`${first} Your saved works are in the Menu.`);
+      }
     } finally {
       if (abortRef.current === controller) setLoading(false);
     }

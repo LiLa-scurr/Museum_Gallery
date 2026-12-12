@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { friendlyErrorMessage, isAbortError } from "../api/errors";
+import {
+  friendlyErrorMessage,
+  isAbortError,
+  stillFailingMessage,
+} from "../api/errors";
 import { Artwork, getRandomArtworks } from "../api/museum";
 import { getLastFeedArtworks, saveLastFeedArtworks } from "../db/feedCache";
 
@@ -15,6 +19,9 @@ export function useArtworks(initialLimit = 10) {
   // Always the current list, for "Load More" (which ids are already shown)
   const artworksRef = useRef<Artwork[]>([]);
   artworksRef.current = artworks;
+
+  // True after a failed load, so a failed Retry gets the "still" message
+  const failedBeforeRef = useRef<boolean>(false);
 
   // The running request, so a new load can cancel the old one (C8)
   const abortRef = useRef<AbortController | null>(null);
@@ -43,18 +50,25 @@ export function useArtworks(initialLimit = 10) {
         setArtworks(nextItems);
         setIsOfflineCache(false);
         setServerError(null);
+        failedBeforeRef.current = false;
         await saveLastFeedArtworks(nextItems);
       } catch (err: unknown) {
         if (isAbortError(err) || controller.signal.aborted) return;
+        const retried = failedBeforeRef.current;
+        failedBeforeRef.current = true;
         if (cachedItems.length > 0) {
           setServerError(
-            friendlyErrorMessage(err, "Could not load new artworks.") +
-              " Showing the artworks from your last visit."
+            (retried
+              ? stillFailingMessage(err)
+              : friendlyErrorMessage(err, "Could not load new artworks.")) +
+              " Showing the artworks from your last visit. Your saved works are in the Menu."
           );
           setIsOfflineCache(true);
           setError(null);
         } else {
-          const message = friendlyErrorMessage(err, "Could not load artworks.");
+          const message = retried
+            ? stillFailingMessage(err) + " Your saved works are in the Menu."
+            : friendlyErrorMessage(err, "Could not load artworks.");
           setServerError(message);
           setIsOfflineCache(false);
           setArtworks([]);

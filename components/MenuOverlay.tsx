@@ -24,6 +24,7 @@ import {
 } from "./accessibility";
 import { OverlayHeader, useOverlayTopPadding } from "./OverlayHeader";
 import { FullscreenModal } from "./FullscreenModal";
+import { OfflineBanner } from "./OfflineBanner";
 import { ScrollBar, useScrollBar } from "./ScrollBar";
 import { UndoRemoveOverlay } from "./UndoRemoveOverlay";
 import { useUndoRemove } from "../hooks/useUndoRemove";
@@ -134,6 +135,8 @@ export function MenuOverlay({
                   theme={theme}
                   onClose={onClose}
                 />
+
+                <OfflineBanner theme={theme} />
 
                 <View
                   style={[
