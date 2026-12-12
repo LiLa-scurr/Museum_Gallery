@@ -2,11 +2,11 @@
 // for the lists in Saved Works (Menu) and Search. It only shows when the list is longer than the screen.
 import { useCallback, useState } from "react";
 import {
-    type LayoutChangeEvent,
-    type NativeScrollEvent,
-    type NativeSyntheticEvent,
-    StyleSheet,
-    View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  StyleSheet,
+  View,
 } from "react-native";
 import type { AppTheme } from "../theme/colors";
 
