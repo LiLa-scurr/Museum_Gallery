@@ -30,11 +30,7 @@ export function useFavorites() {
   }, [loadFavorites]);
 
   const toggleFavorite = useCallback(async (artwork: Artwork) => {
-    if (busyRef.current.has(artwork.id)) {
-      if (__DEV__) console.log(`[BT-4] tap on ${artwork.id} ignored: still saving`);
-      return;
-    }
-    if (__DEV__) console.log(`[BT-4] SAVE/SAVED tapped for ${artwork.id}`);
+    if (busyRef.current.has(artwork.id)) return;
     busyRef.current.add(artwork.id);
     setBusyIds((prev) => ({ ...prev, [artwork.id]: true }));
     try {

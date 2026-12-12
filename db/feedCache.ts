@@ -18,7 +18,7 @@ export async function getLastFeedArtworks(): Promise<Artwork[]> {
       imageUrl: row.imageUrl,
     }));
   } catch {
-    // Cache-Lesefehler ignorieren
+    // Ignore read errors: start without a cached feed
     return [];
   }
 }

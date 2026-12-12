@@ -156,7 +156,7 @@ export function FullscreenModal({
           }
         }
       } catch {
-        // Cache-Lesefehler ignorieren und regulär weiterladen
+        // Ignore cache read errors and load from the API as usual
       }
 
       try {

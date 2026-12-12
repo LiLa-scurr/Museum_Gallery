@@ -9,7 +9,6 @@ export interface AppTheme {
   border: string;
   borderWidth: number;
   accent: string;
-  accentText: string;
   scroll: string;
   statusOn: string;
   statusOnText: string;
@@ -31,7 +30,6 @@ export function getTheme(highContrast: boolean): AppTheme {
       border: "#FFFFFF",
       borderWidth: 2,
       accent: "#FFE600",
-      accentText: "#000000",
       scroll: "#b3b3b3",
       statusOn: "#00E676",
       statusOnText: "#000000",
@@ -52,7 +50,6 @@ export function getTheme(highContrast: boolean): AppTheme {
     border: "#222222",
     borderWidth: 2,
     accent: "#9e9e9e",
-    accentText: "#FFFFFF",
     scroll: "#b3b3b3",
     statusOn: "#1B7F3B",
     statusOnText: "#FFFFFF",

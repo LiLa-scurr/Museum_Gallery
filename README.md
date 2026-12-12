@@ -54,13 +54,17 @@ To restart the app, swipe Expo Go away in the app switcher and open the project 
 
 | Feature | Where |
 |---|---|
-| Search with button / keyboard submit, 10 results per page, *Load More* | `components/SearchOverlay.tsx`, `api/museum.ts` |
-| Home feed with random artworks, snap scrolling | `screens/HomeScreen.tsx`, `components/ArtworkSlide.tsx` |
-| Full screen view with zoom and all available facts (missing facts are hidden) | `components/FullscreenModal.tsx` |
-| Save / remove favourites, images stored on the phone, open offline | `db/favorites.ts`, `hooks/useFavorites.ts` |
+| Home feed with random artworks from different parts of the collection, snap scrolling, *Load More* adds new ones below | `screens/HomeScreen.tsx`, `components/ArtworkSlide.tsx`, `hooks/useArtworks.ts`, `api/museum.ts` |
+| Search with button / keyboard submit, 10 results per page, *Load More* | `components/SearchOverlay.tsx`, `hooks/useSearch.ts`, `api/museum.ts` |
+| Full screen view with zoom (back to the middle after zooming out) and all available facts (missing facts are hidden) | `components/FullscreenModal.tsx` |
+| Save / remove favourites, images stored on the phone, open offline; SAVE is locked while saving | `db/favorites.ts`, `hooks/useFavorites.ts` |
+| Undo when removing a saved work (5 s countdown, 15 s with a screen reader) | `hooks/useUndoRemove.ts`, `components/UndoRemoveOverlay.tsx`, `components/MenuOverlay.tsx` |
 | Settings: High contrast and Data saver, saved on the phone | `components/MenuOverlay.tsx`, `hooks/useSettings.ts`, `db/settings.ts`, `theme/colors.ts` |
-| Continue: after a restart the app opens at the last search | `hooks/useSearch.ts`, `db/lastSearch.ts` |
+| Data saver: new pictures only after *Tap to load image*; pictures loaded once (also in full screen or by saving) stay visible | `db/imageCache.ts`, `components/ArtworkSlide.tsx`, `components/SearchOverlay.tsx` |
+| Offline banner on every screen; on a failed retry the cached feed and the last search results stay | `components/OfflineBanner.tsx` (uses `expo-network`), `hooks/useArtworks.ts`, `hooks/useSearch.ts` |
+| Continue: after a restart the app opens at the last search, or shows the last feed while a new one loads | `hooks/useSearch.ts`, `db/lastSearch.ts`, `db/feedCache.ts` |
 | Old requests are cancelled when a new one starts | `api/museum.ts`, `hooks/useSearch.ts`, `hooks/useArtworks.ts` |
+| Same Close button and scrollbar in Menu and Search | `components/OverlayHeader.tsx`, `components/ScrollBar.tsx` |
 | Screen reader labels, works at the largest font size | `components/accessibility.ts`, all components |
 | Loading, empty, error and retry states | all screens and components |
 

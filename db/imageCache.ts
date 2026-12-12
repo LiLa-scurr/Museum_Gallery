@@ -15,7 +15,7 @@ function notifyListeners(): void {
     try {
       listener();
     } catch {
-      // Ignorieren
+      // Ignore: the cache is only a helper
     }
   });
 }
@@ -36,7 +36,7 @@ async function hydrateLoadedUris(force = false): Promise<void> {
       loadedUriSet.add(row.uri);
     }
   } catch {
-    // Ignorieren
+    // Ignore: the cache is only a helper
   }
 }
 
@@ -69,7 +69,7 @@ export async function markImageUriLoaded(
       .where(notInArray(loadedImages.uri, newest))
       .run();
   } catch {
-    // Ignorieren
+    // Ignore: the cache is only a helper
   }
   if (wasAdded) {
     notifyListeners();
