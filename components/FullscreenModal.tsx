@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Image,
@@ -6,6 +6,7 @@ import {
     type NativeSyntheticEvent,
     Pressable,
     ScrollView,
+    type ScrollViewInstance,
     StyleSheet,
     Text,
     useWindowDimensions,
@@ -66,6 +67,8 @@ export function FullscreenModal({
   const [detailRetryToken, setDetailRetryToken] = useState<number>(0);
 
   const [isZooming, setIsZooming] = useState<boolean>(false);
+  const zoomScrollRef = useRef<ScrollViewInstance>(null);
+  const zoomResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loadedManually, setLoadedManually] = useState<boolean>(false);
   const [imageFailed, setImageFailed] = useState<boolean>(false);
   const [retryToken, setRetryToken] = useState<number>(0);
@@ -205,6 +208,21 @@ export function FullscreenModal({
     }
   }, [imageUri, savedImageUri]);
 
+  // Also put it back when the zoom ends without a last scroll event
+  useEffect(() => {
+    if (isZooming) return;
+    const timer = setTimeout(() => {
+      zoomScrollRef.current?.scrollTo({ x: 0, y: 0, animated: true });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [isZooming]);
+
+  useEffect(() => {
+    return () => {
+      if (zoomResetTimer.current) clearTimeout(zoomResetTimer.current);
+    };
+  }, []);
+
   if (!artwork) return null;
 
   const shouldBlockForDataSaver =
@@ -269,9 +287,29 @@ export function FullscreenModal({
     setContentHeight(Math.max(1, e.nativeEvent.contentSize.height));
   };
 
+  // After zooming out, the picture goes back to the middle at normal size,
+  // exactly like before the zoom (BT-4: fast zoom in and out left it half off screen).
+  const resetZoom = () => {
+    const view = zoomScrollRef.current;
+    if (!view) return;
+    view.scrollResponderZoomTo({ x: 0, y: 0, width, height: frameHeight, animated: true });
+    view.scrollTo({ x: 0, y: 0, animated: true });
+  };
+
   const handleZoomScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const scale = e.nativeEvent.zoomScale ?? 1;
-    setIsZooming(scale > 1.02);
+    const zooming = scale > 1.02;
+    setIsZooming(zooming);
+
+    if (zoomResetTimer.current) clearTimeout(zoomResetTimer.current);
+    zoomResetTimer.current = null;
+    if (zooming) return;
+
+    const { x, y } = e.nativeEvent.contentOffset;
+    if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5 || Math.abs(scale - 1) > 0.001) {
+      // Wait until the fingers are off and the bounce is over, then put it back
+      zoomResetTimer.current = setTimeout(resetZoom, 150);
+    }
   };
 
   const scrollableRange = Math.max(1, contentHeight - scrollHeight);
@@ -437,6 +475,7 @@ export function FullscreenModal({
               </View>
             ) : imageUri ? (
               <ScrollView
+                ref={zoomScrollRef}
                 style={[
                   styles.zoomScroll,
                   {

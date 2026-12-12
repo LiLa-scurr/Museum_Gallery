@@ -1,5 +1,5 @@
 // hooks/useFavorites.ts
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Artwork } from "../api/museum";
 import {
     getFavorites,
@@ -11,6 +11,9 @@ export function useFavorites() {
   const [favorites, setFavorites] = useState<SavedArtwork[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Artworks that are being saved or removed right now. More taps on them are ignored (BT-4).
+  const [busyIds, setBusyIds] = useState<Record<number, boolean>>({});
+  const busyRef = useRef<Set<number>>(new Set());
 
   const loadFavorites = useCallback(async () => {
     setLoading(true);
@@ -27,6 +30,13 @@ export function useFavorites() {
   }, [loadFavorites]);
 
   const toggleFavorite = useCallback(async (artwork: Artwork) => {
+    if (busyRef.current.has(artwork.id)) {
+      if (__DEV__) console.log(`[BT-4] tap on ${artwork.id} ignored: still saving`);
+      return;
+    }
+    if (__DEV__) console.log(`[BT-4] SAVE/SAVED tapped for ${artwork.id}`);
+    busyRef.current.add(artwork.id);
+    setBusyIds((prev) => ({ ...prev, [artwork.id]: true }));
     try {
       const updated = await toggleFavoriteInDb(artwork);
       setFavorites(updated);
@@ -35,8 +45,17 @@ export function useFavorites() {
       setSaveError(
         `"${artwork.title}" could not be saved or removed. Please try again.`
       );
+    } finally {
+      busyRef.current.delete(artwork.id);
+      setBusyIds((prev) => {
+        const next = { ...prev };
+        delete next[artwork.id];
+        return next;
+      });
     }
   }, []);
+
+  const isSaving = useCallback((id: number) => Boolean(busyIds[id]), [busyIds]);
 
   const clearSaveError = useCallback(() => setSaveError(null), []);
 
@@ -61,6 +80,7 @@ export function useFavorites() {
     saveError,
     clearSaveError,
     isFavorite,
+    isSaving,
     getSavedImageUri,
     reload: loadFavorites,
   };

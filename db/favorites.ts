@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { Directory, File, Paths } from "expo-file-system";
 import type { Artwork } from "../api/museum";
 import { db } from "./client";
+import { markImageUriLoaded } from "./imageCache";
 import { favorites as favoritesTable } from "./schema";
 
 export interface SavedArtwork extends Artwork {
@@ -69,13 +70,20 @@ export async function toggleFavorite(artwork: Artwork): Promise<SavedArtwork[]> 
     .get();
 
   if (existing) {
+    if (__DEV__) console.log(`[BT-4] remove ${artwork.id}: deleting row and local image`);
     await deleteLocalImage(existing.localImageUri);
     db.delete(favoritesTable).where(eq(favoritesTable.id, artwork.id)).run();
     return getFavorites();
   }
 
+  if (__DEV__) console.log(`[BT-4] save ${artwork.id}: download started`);
   const localImageUri = await downloadImageLocally(artwork.id, artwork.imageUrl);
-  db.insert(favoritesTable)
+  if (localImageUri) {
+    // The picture was downloaded (data is already spent), so the Data Saver
+    // counts it as loaded. After unsave it stays visible instead of "Tap to load" (BT-4).
+    await markImageUriLoaded(artwork.imageUrl);
+  }
+  const inserted = db.insert(favoritesTable)
     .values({
       id: artwork.id,
       title: artwork.title,
@@ -86,5 +94,12 @@ export async function toggleFavorite(artwork: Artwork): Promise<SavedArtwork[]> 
     })
     .onConflictDoNothing()
     .run();
+  if (__DEV__) {
+    console.log(
+      inserted.changes > 0
+        ? `[BT-4] save ${artwork.id}: stored in SQLite`
+        : `[BT-4] save ${artwork.id}: insert ignored, already saved`
+    );
+  }
   return getFavorites();
 }

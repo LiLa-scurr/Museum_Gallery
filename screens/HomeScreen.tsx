@@ -40,6 +40,7 @@ export default function HomeScreen() {
   const {
     favorites,
     isFavorite,
+    isSaving,
     getSavedImageUri,
     toggleFavorite,
     saveError,
@@ -244,6 +245,7 @@ export default function HomeScreen() {
               <ArtworkSlide
                 artwork={item}
                 isSaved={isFavorite(item.id)}
+                isSaving={isSaving(item.id)}
                 savedImageUri={getSavedImageUri(item.id)}
                 dataSaver={dataSaver}
                 cacheSyncVersion={cacheSyncVersion}
@@ -369,6 +371,7 @@ export default function HomeScreen() {
         theme={theme}
         dataSaver={dataSaver}
         isFavorite={isFavorite}
+        isSaving={isSaving}
         getSavedImageUri={getSavedImageUri}
         onToggleFavorite={toggleFavorite}
         onClose={search.closeSearch}

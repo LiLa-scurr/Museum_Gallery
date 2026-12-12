@@ -24,6 +24,7 @@ import {
 interface ArtworkSlideProps {
   artwork: Artwork;
   isSaved: boolean;
+  isSaving?: boolean;
   savedImageUri?: string | null;
   dataSaver: boolean;
   cacheSyncVersion?: number;
@@ -36,6 +37,7 @@ interface ArtworkSlideProps {
 export function ArtworkSlide({
   artwork,
   isSaved,
+  isSaving = false,
   savedImageUri,
   dataSaver,
   cacheSyncVersion = 0,
@@ -290,6 +292,8 @@ export function ArtworkSlide({
 
         <Pressable
           onPress={() => onToggleSave(artwork)}
+          disabled={isSaving}
+          accessibilityState={{ busy: isSaving, disabled: isSaving }}
           accessibilityRole="button"
           accessibilityLabel={
             isSaved
@@ -302,6 +306,7 @@ export function ArtworkSlide({
               backgroundColor: isSaved ? theme.statusOn : theme.buttonBg,
               borderColor: theme.border,
               borderWidth: theme.borderWidth,
+              opacity: isSaving ? 0.65 : 1,
             },
           ]}
         >
@@ -315,7 +320,7 @@ export function ArtworkSlide({
               },
             ]}
           >
-            {isSaved ? "SAVED" : "SAVE"}
+            {isSaving && !isSaved ? "Saving…" : isSaved ? "SAVED" : "SAVE"}
           </Text>
         </Pressable>
       </View>

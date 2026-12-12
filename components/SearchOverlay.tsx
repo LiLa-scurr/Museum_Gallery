@@ -35,6 +35,7 @@ interface SearchOverlayProps {
   theme: AppTheme;
   dataSaver?: boolean;
   isFavorite?: (id: number) => boolean;
+  isSaving?: (id: number) => boolean;
   getSavedImageUri?: (id: number) => string | null;
   onToggleFavorite?: (artwork: Artwork) => void;
   onClose: () => void;
@@ -46,6 +47,7 @@ export function SearchOverlay({
   theme,
   dataSaver = false,
   isFavorite,
+  isSaving,
   getSavedImageUri,
   onToggleFavorite,
   onClose,
@@ -349,6 +351,7 @@ export function SearchOverlay({
               ListFooterComponent={renderFooterComponent()}
               renderItem={({ item }) => {
                 const saved = isFavorite ? isFavorite(item.id) : false;
+                const saving = isSaving ? isSaving(item.id) : false;
                 const savedUri = getSavedImageUri?.(item.id) ?? null;
                 const effectiveUri = savedUri ?? item.imageUrl;
 
@@ -554,6 +557,8 @@ export function SearchOverlay({
 
                       <Pressable
                         onPress={() => onToggleFavorite?.(item)}
+                        disabled={saving}
+                        accessibilityState={{ busy: saving, disabled: saving }}
                         accessibilityRole="button"
                         accessibilityLabel={
                           saved
@@ -568,6 +573,7 @@ export function SearchOverlay({
                               : theme.buttonBg,
                             borderColor: theme.border,
                             borderWidth: theme.borderWidth,
+                            opacity: saving ? 0.65 : 1,
                           },
                         ]}
                       >
@@ -582,7 +588,7 @@ export function SearchOverlay({
                             },
                           ]}
                         >
-                          {saved ? "SAVED" : "SAVE"}
+                          {saving && !saved ? "Saving…" : saved ? "SAVED" : "SAVE"}
                         </Text>
                       </Pressable>
                     </View>
