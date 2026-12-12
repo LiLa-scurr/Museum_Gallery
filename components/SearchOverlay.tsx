@@ -358,6 +358,9 @@ export function SearchOverlay({
                 const hasFailed = Boolean(failedImageIds[item.id]);
                 const shouldHideForDataSaver =
                   dataSaver && !alreadyKnown && !isLoadedManually;
+                // No picture shown (Data Saver, error, no image): the Fullscreen button goes
+                // under the message instead of on top of it, so nothing overlaps at large text (BT-3)
+                const showsPlaceholder = shouldHideForDataSaver || hasFailed || !effectiveUri;
 
                 return (
                   <View
@@ -373,9 +376,11 @@ export function SearchOverlay({
                     <View
                       style={[
                         styles.imageBox,
+                        showsPlaceholder && styles.imageBoxPlaceholder,
                         {
                           width: cardImageWidth,
-                          height: cardImageHeight,
+                          height: showsPlaceholder ? undefined : cardImageHeight,
+                          minHeight: cardImageHeight,
                           backgroundColor: theme.background,
                         },
                       ]}
@@ -483,6 +488,7 @@ export function SearchOverlay({
                             color: theme.textSecondary,
                             fontSize: theme.bodySize,
                             fontWeight: "700",
+                            textAlign: "center",
                           }}
                         >
                           No Image
@@ -495,6 +501,7 @@ export function SearchOverlay({
                         accessibilityLabel={`Open ${item.title} in fullscreen`}
                         style={[
                           styles.fullscreenBadge,
+                          showsPlaceholder && styles.fullscreenBadgeInline,
                           {
                             backgroundColor: theme.buttonBg,
                             borderColor: theme.border,
@@ -644,6 +651,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   imageStateBox: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
@@ -680,6 +688,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
+  },
+  // Picture area while no picture is shown: message on top, Fullscreen below it
+  imageBoxPlaceholder: {
+    alignItems: "stretch",
+    padding: 10,
+    gap: 8,
+  },
+  fullscreenBadgeInline: {
+    position: "relative",
+    right: 0,
+    bottom: 0,
+    alignSelf: "flex-end",
   },
   fullscreenBadgeText: {
     fontWeight: "700",

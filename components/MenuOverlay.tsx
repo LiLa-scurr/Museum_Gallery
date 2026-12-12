@@ -303,6 +303,9 @@ export function MenuOverlay({
                 dataSaver && !alreadyKnown && !isLoadedManually;
               const remaining = undoRemove.getRemaining(item.id);
               const isPending = remaining !== null;
+              // No picture shown (Data Saver, error, no image): the Fullscreen button goes
+              // under the message instead of on top of it, so nothing overlaps at large text (BT-3)
+              const showsPlaceholder = shouldHideForDataSaver || hasFailed || !effectiveUri;
 
               return (
                 <View
@@ -320,9 +323,11 @@ export function MenuOverlay({
                     accessibilityElementsHidden={isPending}
                     style={[
                       styles.imageBox,
+                      showsPlaceholder && styles.imageBoxPlaceholder,
                       {
                         width: cardImageWidth,
-                        height: cardImageHeight,
+                        height: showsPlaceholder ? undefined : cardImageHeight,
+                        minHeight: cardImageHeight,
                         backgroundColor: theme.background,
                       },
                     ]}
@@ -427,6 +432,7 @@ export function MenuOverlay({
                           color: theme.textSecondary,
                           fontSize: theme.bodySize,
                           fontWeight: "700",
+                          textAlign: "center",
                         }}
                       >
                         No Image
@@ -439,6 +445,7 @@ export function MenuOverlay({
                       accessibilityLabel={`Open ${item.title} in fullscreen`}
                       style={[
                         styles.fullscreenBadge,
+                        showsPlaceholder && styles.fullscreenBadgeInline,
                         {
                           backgroundColor: theme.buttonBg,
                           borderColor: theme.border,
@@ -616,6 +623,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   dataSaverBox: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
@@ -637,6 +645,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
+  },
+  // Picture area while no picture is shown: message on top, Fullscreen below it
+  imageBoxPlaceholder: {
+    alignItems: "stretch",
+    padding: 10,
+    gap: 8,
+  },
+  fullscreenBadgeInline: {
+    position: "relative",
+    right: 0,
+    bottom: 0,
+    alignSelf: "flex-end",
   },
   fullscreenBadgeText: {
     fontWeight: "700",
